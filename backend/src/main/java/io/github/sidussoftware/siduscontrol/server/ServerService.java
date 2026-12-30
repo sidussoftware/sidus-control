@@ -34,6 +34,11 @@ import org.springframework.web.ErrorResponseException;
 @Service
 class ServerService {
 
+  /**
+   * @param confirmed whether the host key found now is the one that the owner has confirmed
+   */
+  record Probe(String fingerprint, boolean confirmed) {}
+
   private static final Logger log = LoggerFactory.getLogger(ServerService.class);
 
   private final ServerRepository servers;
@@ -145,14 +150,14 @@ class ServerService {
   }
 
   /** Checks that the panel can read the server, and stores nothing. */
-  String probe(UUID id) {
+  Probe probe(UUID id) {
     Server server = find(id);
     return explainingFailures(
         server,
         () -> {
           HostKey key = ssh.scan(server.getAddress(), server.getSshPort());
           parser.parse(ssh.status(id, server.getAddress(), server.getSshPort(), key));
-          return key.fingerprint();
+          return new Probe(key.fingerprint(), key.base64().equals(server.target().hostKey()));
         });
   }
 

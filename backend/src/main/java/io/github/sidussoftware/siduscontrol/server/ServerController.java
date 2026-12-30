@@ -72,8 +72,8 @@ class ServerController {
   }
 
   @PostMapping("/{id}/probe")
-  Fingerprint probe(@PathVariable UUID id) {
-    return new Fingerprint(servers.probe(id));
+  ServerService.Probe probe(@PathVariable UUID id) {
+    return servers.probe(id);
   }
 
   @PostMapping("/{id}/confirm")

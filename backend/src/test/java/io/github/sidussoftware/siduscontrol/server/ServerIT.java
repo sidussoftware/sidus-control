@@ -98,6 +98,14 @@ class ServerIT extends IntegrationTest {
         .andExpect(jsonPath("$.confirmed").value(confirmed));
   }
 
+  private static void expectFound(ResultActions probe, String fingerprint, boolean confirmed)
+      throws Exception {
+    probe
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.fingerprint").value(fingerprint))
+        .andExpect(jsonPath("$.confirmed").value(confirmed));
+  }
+
   private static String read(ResultActions result, String path) throws Exception {
     return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
   }
@@ -142,7 +150,7 @@ class ServerIT extends IntegrationTest {
 
     String printed = TestServer.install(read(added, "$.configLine"));
 
-    probe(id).andExpect(status().isOk()).andExpect(jsonPath("$.fingerprint").value(printed));
+    expectFound(probe(id), printed, false);
     assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("host_key", null);
     expectConfirmed(id, false);
 
@@ -150,6 +158,7 @@ class ServerIT extends IntegrationTest {
     assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("apps_dir", "/srv/apps");
     assertThat((String) row(id).get("host_key")).startsWith("AAAAC3NzaC1lZDI1NTE5");
     expectConfirmed(id, true); // still PENDING: this is what tells that a reading is on its way
+    expectFound(probe(id), printed, true);
     assertThat(activities()).containsExactly("SERVER_ADDED apps-01", "HOST_KEY_CONFIRMED apps-01");
 
     aChangedKeyIsConfirmedAgain(id, printed);
@@ -168,6 +177,7 @@ class ServerIT extends IntegrationTest {
 
     String fingerprint = read(probe(id).andExpect(status().isOk()), "$.fingerprint");
     assertThat(fingerprint).isNotEqualTo(oldFingerprint);
+    expectFound(probe(id), fingerprint, false);
     confirm(id, fingerprint).andExpect(status().isNoContent());
     assertThat(row(id)).containsEntry("status", "PENDING");
     assertThat(row(id).get("host_key")).isNotEqualTo(oldKey);
