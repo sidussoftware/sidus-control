@@ -31,6 +31,7 @@ unfinished_file=''
 stopped_halfway='' # what to tell the administrator if a tool fails now
 line_refused=''
 host_fingerprint=''
+ssh_was_running='' # yes or no, before we touched it
 ssh_changed='' # what to undo if the setup stops: "file", or "loaded" when sshd may also have read it
 
 die() {
@@ -50,8 +51,10 @@ refuse_line() {
 
 gate_script() {
   cat <<'GATE'
-#!/bin/bash
+#!/bin/bash -p
 # Installed by sidus-setup. The only program that the panel can run over SSH: it accepts "status" and nothing else.
+# The panel may have chosen the environment: -p ignores BASH_ENV, SHELLOPTS and functions, the next line does the rest.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 set -euo pipefail
 
 if [[ ${SSH_ORIGINAL_COMMAND-} != status ]]; then
@@ -129,11 +132,12 @@ check_ssh() {
   local rules file fingerprint
   # sshd needs this folder also to check its settings; it is missing while ssh.socket waits for the first connection
   [[ -d /run/sshd ]] || install -d -m 0755 /run/sshd
-  if ! sshd -t || ! rules=$(effective_ssh_rules root); then
+  if ! sshd -t || ! rules=$(effective_ssh_rules sidus); then
     die "The SSH configuration of this server already has an error, shown above. Nothing was changed." \
       "Correct it, then run this again."
   fi
   [[ -d ${SSH_RULES%/*} ]] || explain_include
+  check_not_denied "$rules"
 
   while read -r _ file; do
     # From the private key, as sshd does: the .pub file next to it may be an old one
@@ -154,6 +158,20 @@ check_ssh() {
 # effective_ssh_rules <user>: what sshd applies to a user who logs in, according to its files
 effective_ssh_rules() {
   sshd -T -C "user=$1,host=x,addr=127.0.0.1,laddr=127.0.0.1,lport=22"
+}
+
+# check_not_denied <rules for sidus>
+# shortcut: patterns for one address (sidus@192.0.2.1) are not looked at, because we do not know the panel's address
+check_not_denied() {
+  local name pattern
+  while read -r name pattern; do
+    # shellcheck disable=SC2053 # it is a pattern, for sshd too
+    if [[ $name =~ ^deny(users|groups)$ && sidus == $pattern ]]; then
+      if [[ $name == denyusers ]]; then name=DenyUsers; else name=DenyGroups; fi
+      die "The SSH configuration of this server refuses the user sidus, because of: $name $pattern" \
+        "Nothing was changed. Change that, then run this again."
+    fi
+  done <<<"$1"
 }
 
 explain_include() {
@@ -348,9 +366,16 @@ create_apps_dir() {
 }
 
 create_user() {
-  if getent passwd sidus >/dev/null; then return; fi
-  # '*' is a password that nobody can type. bash is needed because sshd runs the gate through the user's shell.
-  useradd --system --user-group --no-create-home --home-dir "$CONFIG_DIR" --shell /bin/bash --password '*' \
+  # sshd runs the gate through the user's shell. Unlike bash, sh runs nothing that a variable like BASH_ENV asks for.
+  # shortcut: where the administrator made sh a link to bash, SHELLOPTS and PS4 still work, and only the check of
+  # AcceptEnv helps; if that matters, make sidus-gate itself the shell
+  local shell=/bin/sh
+  if getent passwd sidus >/dev/null; then
+    [[ $(getent passwd sidus | cut -d: -f7) == "$shell" ]] || usermod --shell "$shell" sidus
+    return
+  fi
+  # '*' is a password that nobody can type
+  useradd --system --user-group --no-create-home --home-dir "$CONFIG_DIR" --shell "$shell" --password '*' \
     --comment "Sidus Control" sidus
 }
 
@@ -390,15 +415,19 @@ restrict_ssh() {
     rules=$(effective_ssh_rules sidus)
   fi
 
-  sshd -t || die "sshd does not accept the limits for the panel."
+  sshd -t || die "sshd does not accept the limits for the panel, for the reason shown above." \
+    "Correct that in the SSH configuration, then run this again."
   check_effective_rules "$rules"
-  [[ $(effective_ssh_rules root) == "$others" ]] || die "The limits for the panel would also change how others log in."
+  [[ $(effective_ssh_rules root) == "$others" ]] ||
+    die "On this server the limits for the panel would also change how others log in." \
+      "Move the Include lines of the SSH configuration before every Match, then run this again."
 
   ssh_changed='loaded'
-  load_ssh || die "sshd could not load the limits for the panel."
+  load_ssh || die "sshd could not load the limits for the panel." \
+    "Look for the reason with: journalctl -u ssh, correct it, then run this again."
 }
 
-# check_effective_rules <rules for sidus>: every line of our file counts, and nothing refuses the user
+# check_effective_rules <rules for sidus>: every line of our file counts, and nothing weakens it
 check_effective_rules() {
   local name value
   if grep -qx 'forcecommand none' <<<"$1"; then explain_include; fi
@@ -410,30 +439,28 @@ check_effective_rules() {
       "Exclude sidus from that Match, then run this again."
   done <"$SSH_RULES"
 
-  # shortcut: rules for one address (sidus@192.0.2.1) are not looked at, because we do not know the panel's address
+  # AcceptEnv is the only one of our lines to which another Match can add
   while read -r name value; do
-    # shellcheck disable=SC2053 # it is a pattern, for sshd too
-    if [[ $name == denyusers && sidus == $value ]]; then refuse_denied DenyUsers "$value"; fi
-    # shellcheck disable=SC2053
-    if [[ $name == denygroups && sidus == $value ]]; then refuse_denied DenyGroups "$value"; fi
+    if [[ $name == acceptenv && ! $value =~ ^(LANG|LC_.*)$ ]]; then
+      die "Another Match in the SSH configuration of this server lets the user sidus set variables: AcceptEnv $value" \
+        "Exclude sidus from that Match, then run this again."
+    fi
   done <<<"$1"
-}
-
-refuse_denied() {
-  die "The SSH configuration of this server refuses the user sidus, because of: $1 $2" \
-    "Change that, then run this again."
 }
 
 # load_ssh: makes sshd read its files again; who is connected stays connected
 load_ssh() {
-  local was_running='' failed=''
-  if systemctl is-active -q ssh; then was_running=yes; fi
+  local failed=''
+  # Only the first time: when we undo, sshd may already have stopped because of us
+  if [[ -z $ssh_was_running ]]; then
+    if systemctl is-active -q ssh; then ssh_was_running=yes; else ssh_was_running=no; fi
+  fi
   systemctl try-reload-or-restart ssh || failed=yes
 
   # With ssh.socket, sshd may start only when somebody connects. Where it was running, it restarts itself after systemctl
   # has answered, and stops for good if the administrator had changed, but not loaded, something that "sshd -t" does
   # not notice, like an address that this server does not have.
-  if [[ -n $was_running ]]; then
+  if [[ $ssh_was_running == yes ]]; then
     sleep 2
     if ! systemctl is-active -q ssh && ! systemctl start ssh; then
       echo "SSH IS NOT RUNNING: it does not start with the settings of this server. Keep this session open," >&2
@@ -473,6 +500,8 @@ install_all() {
 
   # Last, because from here on the panel can log in: whatever limits it must already be in place.
   # command= is for the day when somebody removes our sshd file: the key still cannot open a shell.
+  # No signal can stop us between the key and ssh_changed='': undo_ssh would take the limits away and leave the key.
+  trap '' INT TERM HUP PIPE
   put_file 0644 "$CONFIG_DIR/.ssh/authorized_keys" \
     echo "restrict,command=\"$GATE\"${from:+,from=\"$from\"} ssh-ed25519 $key sidus-control"
   ssh_changed=''

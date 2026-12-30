@@ -28,10 +28,10 @@ DOCKER_USER=
 APPS_DIR=/srv/apps" "$(cat /etc/sidus/config)"
 assert_eq "root:root 755" "$(owner_and_mode /srv/apps)"
 
-# The user: own group only, no password, bash for the forced command
+# The user: own group only, no password, a shell that ignores BASH_ENV
 assert_eq "sidus" "$(id -Gn sidus)"
 assert_eq "L" "$(passwd -S sidus | cut -d' ' -f2)"
-assert_eq "/bin/bash" "$(getent passwd sidus | cut -d: -f7)"
+assert_eq "/bin/sh" "$(getent passwd sidus | cut -d: -f7)"
 
 # The gate: exactly "status" and nothing else
 assert_eq '{"scriptVersion":1}' "$(SSH_ORIGINAL_COMMAND=status as_sidus /usr/local/bin/sidus-gate)"

@@ -41,12 +41,27 @@ assert_eq 64 "$(exit_as_sidus id)"
 cp -p /tmp/sshd_config /etc/ssh/sshd_config
 bash "$SETUP" --remove >/dev/null
 
-# Settings that refuse sidus
+# Settings that refuse sidus are noticed before any change
+rm -r /srv/apps
 for denied in "DenyUsers mallory sid*" "DenyGroups sidus"; do
   admin_sets "$denied"
   refused "${denied%% *}"
-  assert_eq 255 "$(exit_as_sidus status)"
+  assert_says "Nothing was changed"
+  assert_untouched
 done
+# A Match that lets the panel choose the environment adds to ours, before and after our file
+for match in "Match all" "Match Address 127.0.0.0/8" "Match User !other,*"; do
+  admin_sets "$match" "AcceptEnv LANG LC_* *"
+  refused "AcceptEnv *"
+  mv "$ADMIN_CONF" /etc/ssh/sshd_config.d/50-admin.conf
+  reload_ssh
+  refused "AcceptEnv *"
+  rm /etc/ssh/sshd_config.d/50-admin.conf
+done
+admin_sets "Match all" "AcceptEnv LANG LC_* LC_ALL"
+assert_eq 0 "$(status_of install_with "$OK")"
+can_run_as_sidus status
+bash "$SETUP" --remove >/dev/null
 admin_sets "Match User !other,*" "AuthenticationMethods publickey,password"
 refused "AuthenticationMethods publickey"
 admin_sets "DenyUsers mallory" "DenyGroups mallory"
@@ -82,7 +97,7 @@ press_ctrl_c() {
 drop_connection() {
   install_with "$OK" &
   local pid
-  sleep 5
+  sleep 6
   pid=$(pgrep -of "bash $SETUP --yes")
   pkill -HUP -P "$pid"
   kill -HUP "$pid"
@@ -102,6 +117,22 @@ for interrupt in press_ctrl_c drop_connection; do
   can_login other
 done
 
+# Ctrl-C at the moment in which the key is written: either both the key and the limits are there, or neither
+# shellcheck disable=SC2016
+stub mv '/usr/bin/mv "$@" || exit; if [[ ${*: -1} == */authorized_keys ]]; then kill -INT "$PPID"; sleep 1; fi'
+assert_eq 0 "$(status_of install_with "$OK")"
+rm /usr/local/sbin/mv
+test -e "$SIDUS_CONF" || fail "the key is there without the limits"
+can_run_as_sidus status
+bash "$SETUP" --remove >/dev/null
+# The key cannot be written
+# shellcheck disable=SC2016
+stub mv '[[ ${*: -1} != */authorized_keys ]] || exit 1; exec /usr/bin/mv "$@"'
+refused "stopped halfway"
+assert_fails test -e ~sidus/.ssh/authorized_keys
+not_loaded
+rm /usr/local/sbin/mv
+
 # Run again with other settings: the file that worked comes back, and the panel still gets in
 admin_sets "AllowUsers other"
 assert_eq 0 "$(status_of install_with "$OK")"
@@ -119,6 +150,18 @@ systemctl restart ssh
 can_login other
 echo "ListenAddress 192.0.2.77" >"$ADMIN_CONF"
 assert_eq 1 "$(status_of install_with "$OK")"
+assert_says "Keep this session open"
+assert_fails test -e "$SIDUS_CONF"
+# The same when the connection drops while the installer looks if sshd is still running
+rm "$ADMIN_CONF"
+systemctl restart ssh
+echo "ListenAddress 192.0.2.77" >"$ADMIN_CONF"
+# shellcheck disable=SC2016
+stub sleep 'if [[ $1 == 2 && ! -e /tmp/waited ]]; then touch /tmp/waited; set -- 20; fi; exec /usr/bin/sleep "$@"'
+rm -f /tmp/waited
+assert_eq 1 "$(status_of drop_connection)"
+test -e /tmp/waited || fail "the connection dropped too early"
+rm /usr/local/sbin/sleep
 assert_says "Keep this session open"
 assert_fails test -e "$SIDUS_CONF"
 rm "$ADMIN_CONF"

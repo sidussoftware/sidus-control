@@ -16,6 +16,14 @@ assert_eq "$first" "$(installed_files)"
 assert_eq 0 "$(status_of install_with "$OK" /usr/local/sbin/sidus-setup)"
 assert_eq "$first" "$(installed_files)"
 
+# The shell of the user is put right, also while the panel is connected
+usermod --shell /bin/bash sidus
+runuser -u sidus -- sleep 60 &
+sleep 1
+assert_eq 0 "$(status_of install_with "$OK")"
+assert_eq "$first" "$(installed_files)"
+pkill -u sidus
+
 # An existing apps folder is left as it is
 chmod 700 /srv/apps
 echo data >/srv/apps/file

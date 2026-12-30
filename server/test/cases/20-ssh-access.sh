@@ -22,6 +22,19 @@ only_the_gate() {
   assert_fails tty_as_sidus
 }
 
+# nothing_escapes [ssh option…]: variables with which a shell runs something before, or instead of, the gate
+nothing_escapes() {
+  # shellcheck disable=SC2016
+  local run='$(touch /tmp/escaped)' sent
+  sent=$(env BASH_ENV="$run" ENV="$run" SHELLOPTS=xtrace PS4="$run" PATH=/tmp/fake:"$PATH" \
+    'BASH_FUNC_echo%%=() { touch /tmp/escaped; }' 'BASH_FUNC_set%%=() { touch /tmp/escaped; }' \
+    'BASH_FUNC_export%%=() { touch /tmp/escaped; }' LC_ALL=C.UTF-8 \
+    ssh -i /tmp/panel-key -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    -o SendEnv='BASH_* ENV SHELLOPTS PS4 PATH LC_ALL' "$@" sidus@127.0.0.1 status </dev/null 2>&1)
+  assert_fails test -e /tmp/escaped
+  assert_eq '{"scriptVersion":1}' "$sent"
+}
+
 # install_on <admin's line…>: other keeps the same rules, and the panel gets in
 install_on() {
   local before
@@ -61,6 +74,18 @@ can_login other
 only_the_gate
 cp -p /tmp/sshd_config /etc/ssh/sshd_config
 
+# The files of others in the same folder, read after ours, still apply to everybody
+cat >/etc/ssh/sshd_config.d/50-cloud-init.conf <<'CONF'
+PasswordAuthentication no
+AllowUsers other
+CONF
+install_on
+effective_rules other | grep -qx "passwordauthentication no" || fail "50-cloud-init.conf is no longer applied"
+grep -q '^AllowUsers sidus' "$SIDUS_CONF" || fail "AllowUsers was not noticed"
+can_login other
+only_the_gate
+rm /etc/ssh/sshd_config.d/50-cloud-init.conf
+
 # Settings that would keep the panel out
 install_on "AuthorizedKeysFile /etc/ssh/keys/%u .ssh/authorized_keys"
 can_login other
@@ -73,17 +98,17 @@ install_on "PermitTunnel yes" "AcceptEnv *"
 cp -p ~sidus/.ssh/authorized_keys /tmp/authorized_keys
 sed -i 's/^restrict[^ ]* //' ~sidus/.ssh/authorized_keys
 only_the_gate
-# With "AcceptEnv *" the panel could make the shell that starts the gate run something else
-export BASH_ENV="\$(touch /tmp/escaped)"
-can_run_as_sidus status
-ssh_as_panel -o SendEnv=BASH_ENV status >/dev/null
-unset BASH_ENV
-assert_fails test -e /tmp/escaped
+nothing_escapes
 cp -p /tmp/authorized_keys ~sidus/.ssh/authorized_keys
 mv "$SIDUS_CONF" /tmp/
 admin_sets
 only_the_gate
 mv /tmp/20-sidus.conf "$SIDUS_CONF"
+
+# A Match that the installer cannot see, because it is only for one address: the shell and the gate are enough
+install_on "Match Address 127.0.0.2" "AcceptEnv *"
+nothing_escapes -b 127.0.0.2
+can_login other
 
 # The fingerprint is the one that sshd shows, also with a key elsewhere and an old .pub file next to it
 install -d -m 0700 /etc/ssh/own
