@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { Server } from '../../api/types'
 import { StatusLabel } from '../../components/StatusLabel'
 import { useNow } from '../../components/useNow'
 import { formatMoment, formatSince } from '../../i18n'
+import { serverPath } from '../server/serverPath'
 
 const TONES = {
   OK: 'ok',
@@ -33,6 +35,13 @@ export function Uptime({ server }: { server: Server }) {
 export function LastValues({ server }: { server: Server }) {
   const { t } = useTranslation()
   const now = useNow()
+  if (!server.confirmed) {
+    return (
+      <p>
+        {t('server.unconfirmed')} <Link to={serverPath(server)}>{t('server.continueAdding')}</Link>
+      </p>
+    )
+  }
   if (server.lastContactAt) {
     return <p>{t('server.lastValues', formatMoment(server.lastContactAt, now))}</p>
   }

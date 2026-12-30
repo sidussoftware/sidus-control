@@ -22,6 +22,10 @@ export type ServerStatus = 'PENDING' | 'OK' | 'UNREACHABLE' | 'HOST_KEY_CHANGED'
 export interface Server {
   id: string
   name: string
+  address: string
+  sshPort: number
+  /** Whether its host key has been confirmed: until then it is PENDING, and never read. */
+  confirmed: boolean
   status: ServerStatus
   statusSince: string
   lastContactAt: string | null
@@ -31,6 +35,7 @@ export interface Server {
   scriptOutdated: boolean
   role: 'APPS' | 'READ_ONLY'
   docker: 'ROOT' | 'ROOTLESS' | 'NONE'
+  dockerUser: string | null
   appsDir: string | null
   cores: number | null
   uptimeSeconds: number | null
@@ -75,4 +80,28 @@ export type MetricPoint = { at: string } & Record<
 
 export interface MetricHistory {
   points: MetricPoint[]
+}
+
+export type ActivityType =
+  | 'LOGIN_OK'
+  | 'LOGIN_FAILED'
+  | 'LOGIN_BLOCKED'
+  | 'ACCOUNT_CREATED'
+  | 'SERVER_ADDED'
+  | 'SERVER_CHANGED'
+  | 'SERVER_REMOVED'
+  | 'HOST_KEY_CONFIRMED'
+
+export interface Activity {
+  at: string
+  type: ActivityType
+  /** The name of the server, for those about one. */
+  detail: string | null
+  ip: string | null
+}
+
+export interface ActivityPage {
+  content: Activity[]
+  /** `number` starts from 0. */
+  page: { number: number; totalPages: number }
 }

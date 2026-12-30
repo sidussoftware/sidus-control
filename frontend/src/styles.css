@@ -27,7 +27,10 @@
 body,
 h1,
 h2,
-p {
+p,
+pre,
+dl,
+dd {
   margin: 0;
 }
 
@@ -96,6 +99,22 @@ a:hover {
   text-decoration: none;
 }
 
+.header .actions {
+  align-items: center;
+}
+
+.header .actions a {
+  padding: 6px 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.header .actions a:hover,
+.header [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .header .button {
   border-color: var(--muted);
   font-size: 0.9375rem;
@@ -130,12 +149,22 @@ main {
   margin: 0 auto;
 }
 
+.page-narrow {
+  gap: 32px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
 /* A page title with a line below it */
 .title {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.title > .button {
+  align-self: flex-start;
 }
 
 .title-with-action,
@@ -161,6 +190,14 @@ main {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
 .muted {
@@ -198,10 +235,29 @@ a.button {
   background: var(--accent-dark);
 }
 
+.button-danger {
+  border-color: var(--problem);
+  font-weight: 500;
+  color: #fff;
+  background: var(--problem);
+}
+
+.button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  background: #f1f2f4;
+  cursor: default;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* With a text next to the button */
+.actions-result {
+  align-items: center;
 }
 
 .ranges {
@@ -271,6 +327,47 @@ form {
   color: var(--muted);
 }
 
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.field-row .field {
+  flex: 1 1 200px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 6px;
+  font-weight: 500;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.choice:has(:disabled) {
+  color: var(--muted);
+}
+
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 /* Only for screen readers */
 .visually-hidden {
   position: absolute;
@@ -312,6 +409,54 @@ form {
   padding-top: 6px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-weight: 600;
+}
+
+code,
+.config-line,
+.fingerprint {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.config-line {
+  padding: 18px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: #fff;
+  background: var(--dark);
+}
+
+.fingerprint {
+  font-weight: 600;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px 18px;
+}
+
+dialog {
+  width: min(520px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(22 24 29 / 60%);
+}
+
+dialog code {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The name to type is shown with all its spaces. */
+dialog label {
+  white-space: pre-wrap;
 }
 
 /* Overview */
@@ -425,6 +570,16 @@ thead th {
 
 tbody tr:last-child > * {
   border-bottom: 0;
+}
+
+/* What to do about a row */
+.note {
+  padding-left: 24px;
+  font-weight: 400;
+}
+
+.column-what {
+  width: 58%;
 }
 
 .column-app {

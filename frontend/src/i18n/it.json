@@ -96,12 +96,14 @@
     "lastValues": "Valori delle {{time}}, ultimo contatto riuscito.",
     "lastValues_date": "Valori del {{time}}, ultimo contatto riuscito.",
     "neverRead": "Nessun valore finora.",
-    "pending": "I primi valori arrivano entro un minuto da quando confermi l'impronta.",
+    "pending": "I primi valori arrivano entro un minuto.",
     "scriptOutdated": "Lo script su questo server è vecchio. Rilancia l'installatore.",
     "role": {
       "APPS": "Può ospitare app nella cartella {{appsDir}}.",
       "READ_ONLY": "Sola lettura: non ospita app e i container non si possono modificare da qui."
-    }
+    },
+    "unconfirmed": "Il pannello non lo legge finché non confermi l'impronta.",
+    "continueAdding": "Continua l'aggiunta"
   },
   "chart": {
     "title": "Andamento",
@@ -147,6 +149,110 @@
       "UNKNOWN_pending": "Sconosciuto, server non ancora letto"
     }
   },
+  "addServer": {
+    "title": "Aggiungi server",
+    "needs": "Servono Linux con systemd e un accesso SSH raggiungibile dal pannello.",
+    "notYet": "Il pannello non legge ancora questo server: comincia quando confermi l'impronta. Puoi lasciare la pagina e riprendere dalla panoramica.",
+    "describe": "1. Descrivi il server",
+    "continue": "Continua",
+    "edit": "Modifica i dati",
+    "install": "2. Lancia l'installatore sul server",
+    "installLater": "Dopo il primo passo qui c'è la riga da incollare nell'installatore.",
+    "check": "3. Conferma che è il server giusto",
+    "checkLater": "Alla fine da qui verifichi il collegamento e confronti l'impronta del server."
+  },
+  "serverForm": {
+    "name": "Nome",
+    "address": "Indirizzo o nome host",
+    "sshPort": "Porta SSH",
+    "docker": "Come gira Docker",
+    "dockerMode": {
+      "ROOT": "Installazione normale, come root",
+      "ROOTLESS": "Rootless, con un utente dedicato",
+      "NONE": "Docker non è installato"
+    },
+    "dockerUser": "Utente di Docker",
+    "dockerUserHint": "L'utente del server con cui gira Docker.",
+    "role": "Cosa può fare Sidus Control su questo server",
+    "roles": {
+      "APPS": "Installare e aggiornare app",
+      "READ_ONLY": "Solo leggere lo stato di server e container"
+    },
+    "noDocker": "Senza Docker si può solo leggere lo stato.",
+    "appsDir": "Cartella delle app",
+    "appsDirHint": "Viene salvata anche sul server. Per cambiarla dovrai rilanciare l'installatore."
+  },
+  "configLine": {
+    "guide": "Segui la <guide>guida su GitHub</guide>. Prendi il comando sempre da lì, mai da questa pagina: così il pannello non può cambiare ciò che lanci come amministratore.",
+    "paste": "Quando l'installatore lo chiede, incolla questa riga:",
+    "copy": "Copia la riga",
+    "copied": "Riga copiata.",
+    "selected": "La riga è selezionata, ma il browser non la copia: fallo tu con Ctrl+C o ⌘C.",
+    "content": "Contiene solo la chiave pubblica del pannello e le scelte fatte qui sopra. Nessun segreto."
+  },
+  "confirm": {
+    "when": "Fallo quando l'installatore ha finito: dopo alcuni tentativi falliti il server può rifiutare il pannello per qualche minuto.",
+    "check": "Verifica collegamento",
+    "checking": "Verifica in corso: può durare mezzo minuto. Se lasci la pagina non succede nulla, basterà rifarla.",
+    "checked": "Collegamento riuscito",
+    "compare": "Confronta questa impronta con quella mostrata dall'installatore. Se sono diverse, annulla: a quell'indirizzo può rispondere un'altra macchina.",
+    "lost": "Non hai più quella dell'installatore? La <guide>guida</guide> spiega come rivederla sul server.",
+    "add": "Le impronte coincidono, aggiungi",
+    "again": "Le impronte coincidono, conferma",
+    "confirming": "Conferma in corso.",
+    "cancel": "Annulla"
+  },
+  "identity": {
+    "open": "Verifica e conferma",
+    "title": "Verifica l'identità di {{name}}",
+    "address": "Ora il pannello cerca questo server a {{address}}, porta {{port}}. Se lì risponde lo stesso server di prima, continua a leggerlo e la conferma non serve. Se ha un'altra identità, confronta qui la nuova impronta e confermala.",
+    "reinstalled": "Se l'hai reinstallato, prima lancia lì l'installatore con una <line>nuova riga di configurazione</line>."
+  },
+  "edit": {
+    "open": "Modifica",
+    "title": "Modifica {{name}}",
+    "back": "Torna a {{name}}",
+    "identity": "Nome e indirizzo",
+    "moveHint": "Se cambi indirizzo o porta, dopo il salvataggio verifichi di nuovo il collegamento. Se lì risponde un'altra identità, dovrai confermarne l'impronta.",
+    "save": "Salva",
+    "line": "Nuova riga di configurazione",
+    "lineHint": "Serve per cambiare come gira Docker, il ruolo o la cartella, e per aggiornare lo script. Si parte da ciò che il server dichiara adesso. Lo storico resta. Ha effetto solo quando rilanci l'installatore sul server e incolli lì la riga.",
+    "createLine": "Crea la riga",
+    "lineReady": "La riga è pronta, qui sotto."
+  },
+  "remove": {
+    "open": "Togli server",
+    "title": "Togliere {{name}}?",
+    "history": "Il pannello smette di leggerlo e cancella tutto il suo storico. Non si può annullare.",
+    "script": "Lo script resta sul server. Per togliere anche quello, lancia lì, adesso o dopo:",
+    "type": "Per confermare, scrivi {{name}}",
+    "mismatch": "Il nome non corrisponde.",
+    "submit": "Togli e cancella lo storico",
+    "cancel": "Annulla"
+  },
+  "activity": {
+    "title": "Attività",
+    "period": "Gli ultimi 30 giorni.",
+    "what": "Attività",
+    "when": "Quando",
+    "ip": "Indirizzo IP",
+    "none": "Nessuna attività.",
+    "pages": "Pagine",
+    "page": "Pagina {{page}} di {{total}}",
+    "newer": "Più recenti",
+    "older": "Meno recenti",
+    "type": {
+      "LOGIN_OK": "Accesso riuscito",
+      "LOGIN_FAILED": "Accesso non riuscito",
+      "LOGIN_BLOCKED": "Accessi bloccati per 15 minuti: 5 codici sbagliati di seguito, con la password giusta",
+      "ACCOUNT_CREATED": "Account creato",
+      "SERVER_ADDED": "Server {{name}} aggiunto",
+      "SERVER_CHANGED": "Server {{name}} modificato",
+      "SERVER_REMOVED": "Server {{name}} tolto, con il suo storico",
+      "HOST_KEY_CONFIRMED": "Identità di {{name}} confermata"
+    },
+    "blocked": "Chi ha provato conosceva la password. Se non eri tu, cambiala: la <guide>guida</guide> spiega come."
+  },
   "errors": {
     "UNKNOWN": "Qualcosa è andato storto. Riprova tra poco.",
     "NETWORK": "Il pannello non risponde. Controlla la connessione e riprova.",
@@ -162,11 +268,11 @@
     "ALREADY_SET_UP": "L'account è già stato creato.",
     "NAME_TAKEN": "C'è già un server con questo nome.",
     "ADDRESS_TAKEN": "C'è già un server con questo indirizzo e questa porta.",
-    "FINGERPRINT_MISMATCH": "L'impronta del server non è quella che hai confermato. Verifica di nuovo il collegamento.",
+    "FINGERPRINT_MISMATCH": "Non confermata: ora il server mostra un'impronta diversa da quella che hai confrontato. Succede se lo hai appena reinstallato, o se a quell'indirizzo risponde un'altra macchina. Verifica di nuovo e confronta con calma; se cambia ancora senza motivo, non confermare.",
     "UNREACHABLE": "Il server non risponde. Controlla l'indirizzo, la porta SSH e il firewall.",
     "ROOTLESS_SUBNET": "Se il pannello gira in Docker rootless, non può raggiungere gli indirizzi che iniziano con 10.0.2. Usa un altro indirizzo del server.",
     "KEY_REJECTED": "Il server risponde ma non fa entrare il pannello. Lancia lì l'installatore con la riga di configurazione di questo server.",
-    "HOST_KEY_CHANGED": "L'identità del server è cambiata. Se non l'hai reinstallato, scopri perché prima di confermarla di nuovo.",
+    "HOST_KEY_CHANGED": "L'identità del server è cambiata. È normale se lo hai reinstallato o hai cambiato le sue chiavi SSH: allora verifica e conferma la nuova impronta. Altrimenti può rispondere un'altra macchina al suo posto: scopri perché prima di confermare. Fino ad allora il pannello non lo legge.",
     "SCRIPT_FAILED": "Il pannello è entrato nel server, ma lo script non ha funzionato o ci ha messo troppo. Riprova, o rilancia l'installatore.",
     "INVALID_RESPONSE": "Il pannello non capisce la risposta del server. Rilancia l'installatore della stessa versione del pannello.",
     "DOCKER_UNREACHABLE": "Docker non risponde su questo server: i container non si possono leggere. Controlla lì che Docker sia acceso.",
@@ -174,7 +280,12 @@
       "required": "Compila questo campo.",
       "username": "Usa da 1 a 64 caratteri: lettere, cifre e . _ @ -",
       "password": "Usa da 12 a 72 caratteri. Le lettere accentate e le emoji valgono più di uno.",
-      "code": "Scrivi le 6 cifre che vedi nell'app."
+      "code": "Scrivi le 6 cifre che vedi nell'app.",
+      "name": "Usa da 1 a 64 caratteri visibili.",
+      "address": "Scrivi un indirizzo IPv4 o IPv6, o un nome host, senza la porta.",
+      "sshPort": "Scrivi un numero da 1 a 65535.",
+      "dockerUser": "Scrivi il nome di un utente del server, che non sia root o sidus.",
+      "appsDir": "Scrivi un percorso completo come /srv/apps, con almeno due cartelle, solo lettere non accentate, cifre e . _ - e fuori dalle cartelle di sistema."
     }
   }
 }

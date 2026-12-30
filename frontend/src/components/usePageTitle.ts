@@ -1,8 +1,12 @@
 import { useEffect } from 'react'
 
-/** The title of the browser's tab. Until a page sets it, it is the one of index.html. */
-export function usePageTitle(title: string) {
+/**
+ * The title of the browser's tab. Until a page sets it, it is the one of index.html.
+ *
+ * @param title undefined to leave it to a component inside
+ */
+export function usePageTitle(title: string | undefined) {
   useEffect(() => {
-    document.title = `${title} · Sidus Control`
+    if (title) document.title = `${title} · Sidus Control`
   }, [title])
 }

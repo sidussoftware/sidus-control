@@ -65,6 +65,7 @@ it('throws an ApiError with the code, the wrong fields and the wait', async () =
       body: { code: 'BAD_REQUEST', errors: [{ field: 'username', message: 'must be…' }] },
     },
     'POST /taken': { status: 409, body: { code: 'NAME_TAKEN', field: 'name' } },
+    'POST /probe': { status: 502, body: { code: 'UNREACHABLE', hint: 'ROOTLESS_SUBNET' } },
     'POST /wait': {
       status: 429,
       body: { code: 'TOO_MANY_ATTEMPTS' },
@@ -80,6 +81,10 @@ it('throws an ApiError with the code, the wrong fields and the wait', async () =
   })
   expect(await failure('/taken', post)).toMatchObject({
     fieldErrors: { name: 'errors.NAME_TAKEN' },
+  })
+  expect(await failure('/probe', post)).toMatchObject({
+    code: 'UNREACHABLE',
+    hint: 'ROOTLESS_SUBNET',
   })
   expect(await failure('/wait', post)).toMatchObject({ retryAfter: 540, fieldErrors: {} })
 })

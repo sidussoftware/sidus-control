@@ -20,6 +20,14 @@ interface SentRequest {
 }
 
 window.scrollTo = () => {} // jsdom has none
+// Nor has it modal dialogs: these only open and close, without moving the focus.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
 
 afterEach(() => {
   cleanup()
@@ -102,6 +110,9 @@ export function aServer(changes: Partial<Server> = {}): Server {
   return {
     id: 's1',
     name: 'apps-01',
+    address: '192.0.2.10',
+    sshPort: 22,
+    confirmed: true,
     status: 'OK',
     statusSince: ago(21 * 24 * 60),
     lastContactAt: ago(0),
@@ -110,6 +121,7 @@ export function aServer(changes: Partial<Server> = {}): Server {
     scriptOutdated: false,
     role: 'APPS',
     docker: 'ROOT',
+    dockerUser: null,
     appsDir: '/srv/apps',
     cores: 2,
     uptimeSeconds: 21 * 24 * 3600,

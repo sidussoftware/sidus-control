@@ -7,10 +7,15 @@ import { Button } from './components/Button'
 import { ErrorMessage } from './components/ErrorMessage'
 import { Layout } from './components/Layout'
 import { usePageTitle } from './components/usePageTitle'
+import { ActivityPage } from './features/activity/ActivityPage'
+import { AddServerPage } from './features/add-server/AddServerPage'
+import { ContinueAddingPage } from './features/add-server/ContinueAddingPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { SetupPage } from './features/auth/SetupPage'
 import { useActivityPing } from './features/auth/useActivityPing'
 import { OverviewPage } from './features/overview/OverviewPage'
+import { ConfirmIdentityPage } from './features/server/ConfirmIdentityPage'
+import { EditServerPage } from './features/server/EditServerPage'
 import i18n from './i18n'
 
 // On its own, because the library for the charts is as large as all the rest.
@@ -47,6 +52,11 @@ export default function App() {
                 </PageErrors>
               }
             />
+            <Route path="/servers/new" element={<AddServerPage />} />
+            <Route path="/servers/:id/setup" element={<ContinueAddingPage />} />
+            <Route path="/servers/:id/confirm" element={<ConfirmIdentityPage />} />
+            <Route path="/servers/:id/edit" element={<EditServerPage />} />
+            <Route path="/activity" element={<ActivityPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -66,6 +66,7 @@ const enumValues = (name: string) =>
 it.each([
   ['server.status', enumValues('ServerStatus'), 'HOST_KEY_CHANGED'],
   ['server.role', enumValues('Role'), 'APPS'],
+  ['activity.type', enumValues('ActivityType'), 'LOGIN_BLOCKED'],
   ['container.status', enumValues('ContainerStatus'), 'RESTARTING'],
 ])('has a text for every %s of the backend', (prefix, values, known) => {
   expect(values).toContain(known)

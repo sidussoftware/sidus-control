@@ -20,6 +20,14 @@ it("follows the account's language, and stores another choice", async () => {
   await waitFor(() => expect(requests.at(-1)!.body).toEqual({ language: 'en' }))
 })
 
+it('leads to the activity page', async () => {
+  mockApi({ 'GET /auth/me': me })
+  await renderApp('/')
+
+  const link = await screen.findByRole('link', { name: 'Attività' })
+  expect(link.getAttribute('href')).toBe('/activity')
+})
+
 it('before the login, changes the language without asking the server', async () => {
   const requests = mockApi({ 'GET /auth/setup': { body: { required: false } } })
   await renderApp('/login', 'it')

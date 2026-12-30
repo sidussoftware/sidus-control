@@ -214,6 +214,16 @@ it('says why a server does not answer, and of when its values are', async () => 
   expect(text(screen.getAllByRole('figure')[0])).toMatch(/^CPU \(%\)5 mar, \d\d:\d\d/)
 })
 
+it('leads to the edit page, and to a new confirmation when the identity has changed', async () => {
+  await serverPage({ status: 'HOST_KEY_CHANGED', lastError: 'HOST_KEY_CHANGED' })
+
+  const edit = await screen.findByRole('link', { name: 'Modifica' })
+  expect(edit.getAttribute('href')).toBe('/servers/s1/edit')
+  expect(screen.getByText(/^L'identità del server è cambiata/)).toBeDefined()
+  const confirm = screen.getByRole('link', { name: 'Verifica e conferma' })
+  expect(confirm.getAttribute('href')).toBe('/servers/s1/confirm')
+})
+
 it.each([
   ['DOCKER_UNREACHABLE', /Docker non risponde su questo server/],
   ['SOMETHING_NEWER', /Docker non risponde su questo server/],

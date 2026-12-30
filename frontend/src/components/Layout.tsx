@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigationType } from 'react-router'
+import { Link, NavLink, useLocation, useNavigationType } from 'react-router'
 import { api } from '../api/client'
 import type { Language } from '../i18n'
 import { Button } from './Button'
@@ -49,6 +49,7 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
         <div className="header-content">
           {loggedIn ? <Link to="/">Sidus Control</Link> : <span>Sidus Control</span>}
           <div className="actions">
+            {loggedIn && <NavLink to="/activity">{t('activity.title')}</NavLink>}
             <Button lang={other} onClick={() => changeLanguage.mutate(other)}>
               {other === 'it' ? 'Italiano' : 'English'}
             </Button>

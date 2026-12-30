@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Server } from '../../api/types'
 import { StatusLabel } from '../../components/StatusLabel'
 import { formatMegabits, formatPercent, formatRate, formatUsage } from '../../i18n'
+import { serverPath } from '../server/serverPath'
 import { percentOf } from './percentOf'
 import { LastValues, ServerStatus, Uptime } from './ServerStatus'
 
@@ -15,7 +16,7 @@ export function ServerCard({ server, hasProblem }: { server: Server; hasProblem:
     <section className={`card${isRed ? ' card-problem' : ''}${status === 'OK' ? '' : ' stale'}`}>
       <div className="card-title">
         <h2>
-          <Link to={`/servers/${server.id}`}>{server.name}</Link>
+          <Link to={serverPath(server)}>{server.name}</Link>
         </h2>
         <ServerStatus server={server} />
       </div>

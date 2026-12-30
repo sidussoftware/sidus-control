@@ -208,6 +208,7 @@ it('has sensible texts for a server never read, and for one without Docker', asy
   overview([
     aServer({
       status: 'PENDING',
+      confirmed: false,
       lastContactAt: null,
       cores: null,
       uptimeSeconds: null,
@@ -220,10 +221,18 @@ it('has sensible texts for a server never read, and for one without Docker', asy
 
   await headlineIs('apps-01 non è ancora stato letto')
   expect(text(await card('apps-01'))).toBe(
-    "apps-01Non ancora lettoI primi valori arrivano entro un minuto da quando confermi l'impronta.",
+    "apps-01Non ancora lettoIl pannello non lo legge finché non confermi l'impronta. Continua l'aggiunta",
   )
   expect(text(await card('proxy-01'))).toContain('Docker non è installato')
   expect(document.body.textContent).not.toMatch(/null|1970|NaN/)
+})
+
+it('says that the first values are coming only when the fingerprint is confirmed', async () => {
+  overview([aServer({ status: 'PENDING', lastContactAt: null, current: null })])
+
+  const apps = await card('apps-01')
+  expect(text(apps)).toBe('apps-01Non ancora lettoI primi valori arrivano entro un minuto.')
+  expect(within(apps).getByRole('link').getAttribute('href')).toBe('/servers/s1')
 })
 
 it('shows a dash for what is not known yet after the first reading', async () => {

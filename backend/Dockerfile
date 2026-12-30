@@ -5,6 +5,8 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# For the version: the pages link to the guide of the same one.
+COPY backend/pom.xml /src/backend/
 RUN npm run build
 
 FROM eclipse-temurin:25-jdk AS build

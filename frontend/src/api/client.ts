@@ -11,13 +11,22 @@ export class ApiError extends Error {
   readonly fieldErrors: FieldErrors
   /** Seconds to wait, on 429. */
   readonly retryAfter?: number
+  /** Another code, with a likely reason. */
+  readonly hint?: string
 
-  constructor(status: number, code: string, fieldErrors: FieldErrors = {}, retryAfter?: number) {
+  constructor(
+    status: number,
+    code: string,
+    fieldErrors: FieldErrors = {},
+    retryAfter?: number,
+    hint?: string,
+  ) {
     super(`${status} ${code}`)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
     this.retryAfter = retryAfter
+    this.hint = hint
   }
 }
 
@@ -26,7 +35,14 @@ interface Problem {
   /** The only wrong field, for a code of its own like NAME_TAKEN. */
   field?: string
   errors?: { field: string }[]
+  hint?: string
 }
+
+const NONE: FieldErrors = {}
+
+/** The wrong fields of a failed call: the same object as long as the error is the same. */
+export const fieldErrorsOf = (error: unknown) =>
+  error instanceof ApiError ? error.fieldErrors : NONE
 
 /**
  * Calls the API: `path` is what follows /api/v1.
@@ -85,6 +101,7 @@ async function toApiError(response: Response) {
     code,
     fieldErrors,
     retryAfter ? Number(retryAfter) : undefined,
+    problem.hint,
   )
 }
 

@@ -37,7 +37,10 @@ export function useFocusFirstError(errors: object, step?: number) {
       HTMLInputElement | null | undefined
     if (!field) return
     if (field !== document.activeElement) return field.focus()
-    const announcement = document.getElementById(ANNOUNCEMENT_ID)
+    // An open dialog hides the rest of the page from screen readers, so it has an element of its own.
+    const announcement =
+      field.closest('dialog')?.querySelector('[aria-live]') ??
+      document.getElementById(ANNOUNCEMENT_ID)
     // A new element, so that the same text is said again.
     const text = document.createElement('p')
     text.textContent = document.getElementById(`${field.id}-error`)!.textContent

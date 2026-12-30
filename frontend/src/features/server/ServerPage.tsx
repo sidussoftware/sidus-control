@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { ApiError } from '../../api/client'
 import { useContainers, useMetrics, useServer } from '../../api/queries'
 import type { MetricPoint, Server } from '../../api/types'
 import { ErrorMessage } from '../../components/ErrorMessage'
@@ -12,6 +11,7 @@ import { ContainerTable } from '../overview/ContainerTable'
 import { percentOf } from '../overview/percentOf'
 import { LastValues, ServerStatus, Uptime } from '../overview/ServerStatus'
 import { MetricChart } from './MetricChart'
+import { NoServer } from './NoServer'
 
 const RANGES = ['1h', '6h', '24h', '7d', '30d']
 
@@ -24,38 +24,25 @@ export default function ServerPage() {
   const containers = useContainers(id)
   const metrics = useMetrics(id, range)
 
-  // 400: the address of the page has something that is not even an id.
-  const { error } = server
-  const isMissing = error instanceof ApiError && (error.status === 404 || error.status === 400)
-  const title = isMissing ? t('server.notFound') : (server.data?.name ?? t('server.title'))
-  usePageTitle(title)
-
-  const back = (
-    <Link to="/" className="back">
-      {t('overview.back')}
-    </Link>
-  )
-  if (isMissing || !server.data || !containers.data) {
-    const failure = error ?? containers.error
-    return (
-      <div className="page">
-        <div className="title">
-          {back}
-          <h1>{title}</h1>
-          {isMissing && <p className="muted">{t('server.notFoundHint')}</p>}
-        </div>
-        {failure && !isMissing && <ErrorMessage error={failure} />}
-      </div>
-    )
-  }
   const { data } = server
+  usePageTitle(containers.data && data?.name)
+  if (!data || !containers.data) {
+    return <NoServer title={data?.name} error={server.error ?? containers.error} />
+  }
   return (
     <div className="page">
       <div className="title">
-        {back}
-        <div className="title-status">
-          <h1>{data.name}</h1>
-          <ServerStatus server={data} />
+        <Link to="/" className="back">
+          {t('overview.back')}
+        </Link>
+        <div className="title-with-action">
+          <div className="title-status">
+            <h1>{data.name}</h1>
+            <ServerStatus server={data} />
+          </div>
+          <Link to={`/servers/${id}/edit`} className="button">
+            {t('edit.open')}
+          </Link>
         </div>
         <Facts server={data} />
         <LastUpdate queries={[server, containers, metrics]} />
@@ -103,6 +90,11 @@ function Facts({ server }: { server: Server }) {
   return (
     <>
       {server.lastError && <p>{t([`errors.${server.lastError}`, 'errors.UNKNOWN'])}</p>}
+      {status === 'HOST_KEY_CHANGED' && (
+        <Link to={`/servers/${server.id}/confirm`} className="button button-primary">
+          {t('identity.open')}
+        </Link>
+      )}
       {status === 'OK' && server.dockerError && (
         <StatusLabel tone="problem">
           {t([`errors.${server.dockerError}`, 'errors.DOCKER_UNREACHABLE'])}
