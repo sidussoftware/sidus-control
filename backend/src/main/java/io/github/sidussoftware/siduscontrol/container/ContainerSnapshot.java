@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.UuidGenerator;
 
-/** The last known state of a container. */
+/** The last known state of a container, also while its server or Docker does not answer. */
 @Entity
 @Table(name = "containers")
 class ContainerSnapshot {
@@ -67,7 +67,7 @@ class ContainerSnapshot {
   private Instant createdAt;
 
   @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
+  private Instant updatedAt; // the last reading that found it
 
   protected ContainerSnapshot() {}
 
@@ -104,7 +104,11 @@ class ContainerSnapshot {
     return dockerId;
   }
 
-  ContainerView toView(String serverName) {
+  /**
+   * @param shownStatus UNKNOWN if the containers of the server cannot be read now
+   */
+  ContainerView toView(ContainerStatus shownStatus, String serverName) {
+    boolean unknown = shownStatus == ContainerStatus.UNKNOWN;
     return new ContainerView(
         id,
         serverId,
@@ -113,12 +117,12 @@ class ContainerSnapshot {
         service == null ? name : service,
         image,
         ImageRef.version(image),
-        status,
-        status.isProblem(),
-        statusSince,
+        shownStatus,
+        shownStatus.isProblem(),
+        shownStatus == status ? statusSince : updatedAt,
         startedAt,
         exitCode,
-        cpuPercent,
-        memoryBytes);
+        unknown ? null : cpuPercent,
+        unknown ? null : memoryBytes);
   }
 }

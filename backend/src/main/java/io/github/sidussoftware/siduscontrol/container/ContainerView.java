@@ -10,6 +10,7 @@ import java.util.UUID;
  * @param container the Compose service, or the container's name
  * @param version null if the image does not say it
  * @param problem whether it is "to be checked"
+ * @param statusSince while the containers of the server cannot be read, their last good reading
  * @param cpuPercent share of the whole server; null when it does not run or is not known, like
  *     memoryBytes
  */

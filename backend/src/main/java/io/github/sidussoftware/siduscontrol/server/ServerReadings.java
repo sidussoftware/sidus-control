@@ -56,8 +56,6 @@ public class ServerReadings {
     metrics.save(target.id(), at, SampleCalculator.host(previous, report));
     if (server.getDockerError() == null) {
       containers.store(target.id(), previous, report, at);
-    } else {
-      containers.markUnknown(target.id(), at);
     }
 
     if (target.status() != ServerStatus.OK) {
@@ -76,14 +74,12 @@ public class ServerReadings {
     if (server == null) {
       return;
     }
-    boolean news = server.failed(failure.reason(), at);
-    ServerStatus status = server.target().status();
-    if (status == ServerStatus.UNREACHABLE || status == ServerStatus.HOST_KEY_CHANGED) {
-      containers.markUnknown(target.id(), server.getStatusSince());
-    }
-    if (news) {
+    if (server.failed(failure.reason(), at)) {
       log.warn(
-          "Server {} could not be read, it is {}: {}", target.id(), status, failure.logMessage());
+          "Server {} could not be read, it is {}: {}",
+          target.id(),
+          server.target().status(),
+          failure.logMessage());
     }
   }
 

@@ -180,10 +180,6 @@ class Server {
         role, docker, docker == DockerMode.ROOTLESS ? dockerUser : null, appsDir);
   }
 
-  Instant getStatusSince() {
-    return statusSince;
-  }
-
   String getDockerError() {
     return dockerError;
   }

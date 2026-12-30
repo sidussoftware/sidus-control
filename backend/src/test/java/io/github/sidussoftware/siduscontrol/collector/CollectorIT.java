@@ -369,6 +369,69 @@ class CollectorIT extends IntegrationTest {
     nextRound();
     assertThat(web.calls).isEqualTo(2);
     assertThat(web.view().get("status").asString()).isEqualTo("HOST_KEY_CHANGED");
+
+    // Confirmed, but not read yet
+    db.sql("UPDATE servers SET status = 'PENDING'").update();
+    assertThat(container(web).get("status").asString()).isEqualTo("UNKNOWN");
+    assertThat(web.view().get("containersOk").asInt()).isZero();
+  }
+
+  @Test
+  void anOutageDoesNotChangeSinceWhenAContainerIsStopped() throws Exception {
+    var web = server("web");
+    var app = web.container("a").put("state", "exited");
+    round();
+    Instant stopped = clock.instant();
+    clock.advance(Duration.ofDays(3));
+    round();
+    Instant lastSeen = clock.instant();
+
+    web.fails(Reason.UNREACHABLE);
+    nextRound();
+    nextRound();
+    expectContainer(web, "UNKNOWN", false, lastSeen);
+    web.failure = null;
+    nextRound();
+    expectContainer(web, "STOPPED", true, stopped);
+    lastSeen = clock.instant();
+
+    web.docker("DOCKER_UNREACHABLE");
+    nextRound();
+    expectContainer(web, "UNKNOWN", false, lastSeen);
+    web.docker(null);
+    nextRound();
+    expectContainer(web, "STOPPED", true, stopped);
+
+    // It starts again during an outage.
+    web.docker("DOCKER_UNREACHABLE");
+    nextRound();
+    app.put("state", "running");
+    web.docker(null);
+    nextRound();
+    expectContainer(web, "OK", false, clock.instant());
+  }
+
+  @Test
+  void aStateThatTheRulesDoNotKnowIsAStatusLikeTheOthers() throws Exception {
+    var web = server("web");
+    web.container("a").put("state", "removing");
+    round();
+    Instant start = clock.instant();
+    nextRound();
+    expectContainer(web, "UNKNOWN", false, start);
+    assertThat(web.view().get("containersOk").asInt()).isZero();
+
+    web.docker("DOCKER_UNREACHABLE");
+    nextRound();
+    expectContainer(web, "UNKNOWN", false, start);
+  }
+
+  private void expectContainer(FakeServer server, String status, boolean problem, Instant since)
+      throws Exception {
+    JsonNode container = container(server);
+    assertThat(container.get("status").asString()).isEqualTo(status);
+    assertThat(container.get("problem").asBoolean()).isEqualTo(problem);
+    assertThat(instant(container, "statusSince")).isEqualTo(since);
   }
 
   @Test
@@ -514,8 +577,8 @@ class CollectorIT extends IntegrationTest {
     JsonNode containers = web.status.get("containers").deepCopy();
     web.status.putArray("containers");
     web.docker("DOCKER_UNREACHABLE");
+    Instant lastSeen = clock.instant();
     nextRound();
-    Instant since = clock.instant();
     nextRound();
     assertThat(web.view().get("status").asString()).isEqualTo("OK");
     assertThat(web.view().get("dockerError").asString()).isEqualTo("DOCKER_UNREACHABLE");
@@ -523,7 +586,9 @@ class CollectorIT extends IntegrationTest {
     assertThat(web.view().get("containersOk").asInt()).isZero();
     assertThat(container(web).get("status").asString()).isEqualTo("UNKNOWN");
     assertThat(container(web).get("problem").asBoolean()).isFalse();
-    assertThat(instant(container(web), "statusSince")).isEqualTo(since);
+    assertThat(instant(container(web), "statusSince")).isEqualTo(lastSeen);
+    assertThat(container(web).get("cpuPercent").isNull()).isTrue();
+    assertThat(container(web).get("memoryBytes").isNull()).isTrue();
     assertThat(samples(web)).isEqualTo(3);
 
     web.docker(null);

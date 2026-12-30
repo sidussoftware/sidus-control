@@ -50,16 +50,10 @@ public class ContainerService {
     containers.deleteAll(known.values());
   }
 
-  /** Keeps the containers of a server that could not be read. */
-  @Transactional
-  public void markUnknown(UUID serverId, Instant since) {
-    containers.markUnknown(serverId, since);
-  }
-
   /** By server; those without containers are missing. */
   public Map<UUID, ContainerCount> count() {
     var counts = new HashMap<UUID, ContainerCount>();
-    for (var row : containers.countByStatus()) {
+    for (var row : containers.countByShownStatus()) {
       boolean ok = !row.status().isProblem() && row.status() != ContainerStatus.UNKNOWN;
       counts.merge(
           row.serverId(),
@@ -73,8 +67,8 @@ public class ContainerService {
     if (serverId != null && !containers.serverExists(serverId)) {
       throw new ErrorResponseException(HttpStatus.NOT_FOUND);
     }
-    return containers.findWithServerName(serverId).stream()
-        .map(found -> found.snapshot().toView(found.serverName()))
+    return containers.findForView(serverId).stream()
+        .map(found -> found.snapshot().toView(found.shownStatus(), found.serverName()))
         .toList();
   }
 }
