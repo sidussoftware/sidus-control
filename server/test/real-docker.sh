@@ -21,6 +21,7 @@ on_exit() {
   local code=$?
   if ((code != 0)); then
     journalctl -t sshd -n 30 --no-pager || true
+    journalctl _SYSTEMD_USER_UNIT=docker.service -n 30 --no-pager || true # rootless Docker
     d ps -a || true
   fi
 }
