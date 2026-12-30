@@ -48,6 +48,22 @@ public final class Totp {
     return text.toString();
   }
 
+  /** The bytes of a text made by {@link #base32}; it must contain only its characters. */
+  public static byte[] fromBase32(String text) {
+    var bytes = ByteBuffer.allocate(text.length() * 5 / 8);
+    int buffer = 0;
+    int bits = 0;
+    for (char c : text.toCharArray()) {
+      buffer = (buffer << 5) | BASE32.indexOf(c);
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        bytes.put((byte) (buffer >> bits));
+      }
+    }
+    return bytes.array();
+  }
+
   /**
    * The time step whose code this is, among the current one and its two neighbours; empty if none.
    */
@@ -74,7 +90,7 @@ public final class Totp {
         .formatted(issuer, UriUtils.encode(username, UTF_8), base32(secret), issuer, PERIOD);
   }
 
-  private static byte[] code(byte[] secret, long step) {
+  static byte[] code(byte[] secret, long step) {
     try {
       Mac mac = Mac.getInstance("HmacSHA1");
       mac.init(new SecretKeySpec(secret, "HmacSHA1"));

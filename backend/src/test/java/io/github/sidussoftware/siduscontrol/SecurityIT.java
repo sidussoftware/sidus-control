@@ -2,7 +2,6 @@ package io.github.sidussoftware.siduscontrol;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -50,6 +49,11 @@ class SecurityIT extends IntegrationTest {
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
 
+  @Test
+  void postWithCsrfTokenPasses() throws Exception {
+    mvc.perform(post("/api/v1/anything").with(owner())).andExpect(status().isNotFound());
+  }
+
   // Errors raised outside Spring MVC (filters, request firewall) reach the client through /error.
   @Test
   void containerErrorsAreProblemDetails() throws Exception {
@@ -90,7 +94,7 @@ class SecurityIT extends IntegrationTest {
     mvc.perform(get("/api/v1/servers/123/edit"))
         .andExpect(status().isUnauthorized())
         .andExpect(forwardedUrl(null));
-    mvc.perform(get("/api/v1/servers/123/edit").with(user("owner")))
+    mvc.perform(get("/api/v1/servers/123/edit").with(owner()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"))
         .andExpect(forwardedUrl(null));

@@ -99,10 +99,16 @@ class ApiExceptionHandlerTest {
   }
 
   @Test
-  void invalidBodyHasACode() throws Exception {
+  void invalidBodyNamesTheField() throws Exception {
     var request = post("/named").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}");
 
-    expectProblem(mvc.perform(request), 400, "BAD_REQUEST");
+    var result = mvc.perform(request);
+
+    expectProblem(result, 400, "BAD_REQUEST");
+    result
+        .andExpect(jsonPath("$.detail").value("Validation failed"))
+        .andExpect(jsonPath("$.errors[0].field").value("name"))
+        .andExpect(jsonPath("$.errors[0].message").value("must not be blank"));
   }
 
   // /crash reaches the catch-all, /unwritable one of the handlers inherited from Spring.

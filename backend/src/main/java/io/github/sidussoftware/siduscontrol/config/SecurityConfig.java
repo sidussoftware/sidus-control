@@ -6,6 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -40,9 +42,14 @@ class SecurityConfig {
                         request, response, null, new ErrorResponseException(HttpStatus.FORBIDDEN))))
         // Nothing to redirect back to, and a refused call must not create a session.
         .requestCache(AbstractHttpConfigurer::disable)
-        // The built-in /logout redirects to a login page that does not exist.
+        // AuthController has its own; the built-in one redirects to a page that does not exist.
         .logout(AbstractHttpConfigurer::disable)
         .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'")))
         .build();
+  }
+
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return PasswordEncoderFactories.createDelegatingPasswordEncoder();
   }
 }

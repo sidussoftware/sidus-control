@@ -63,6 +63,7 @@ class TotpTest {
   })
   void base32WithoutPadding(String text, String encoded) {
     assertThat(Totp.base32(text.getBytes(US_ASCII))).isEqualTo(encoded);
+    assertThat(Totp.fromBase32(encoded)).asString(US_ASCII).isEqualTo(text);
   }
 
   @Test

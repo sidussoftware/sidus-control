@@ -21,14 +21,19 @@ spring:
         jdbc:
           time_zone: UTC
   session:
+    timeout: 13h # only removes abandoned sessions: IdleSessionFilter ends them after 12 hours
     jdbc:
       initialize-schema: never # a Flyway migration creates the tables
   mvc:
     problemdetails:
       enabled: true
+  web:
+    locale: en # the interface translates, from the codes
+    locale-resolver: fixed
   data:
     web:
       pageable:
+        serialization-mode: via-dto
         max-page-size: 100
 
 server:
