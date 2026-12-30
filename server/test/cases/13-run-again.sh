@@ -57,6 +57,16 @@ assert_says "stopped halfway"
 rm /usr/local/sbin/visudo
 assert_eq "$first" "$(installed_files)"
 
+# The exit code of a tool that fails is never mistaken for ours
+userdel sidus
+printf '#!/bin/sh\nexit 2\n' >/usr/local/sbin/useradd
+chmod +x /usr/local/sbin/useradd
+assert_eq 1 "$(status_of install_with "$OK")"
+assert_says "stopped halfway"
+rm /usr/local/sbin/useradd
+assert_eq 0 "$(status_of install_with "$OK")"
+assert_eq "$first" "$(installed_files)"
+
 # Without --yes the installer waits for a "yes" typed after the summary
 answer() {
   { echo "sidus1 key=$KEY role=read-only docker=none"; sleep 2; echo "$1"; } | bash "$SETUP"

@@ -27,7 +27,8 @@ HOST_KEY=/etc/ssh/ssh_host_ed25519_key.pub
 # The fields of the configuration line, filled in by parse_line
 key='' role='' docker='' docker_user='' apps_dir='' from=''
 unfinished_file=''
-stopped_halfway=''
+stopped_halfway='' # what to tell the administrator if a tool fails now
+line_refused=''
 
 die() {
   printf '%s\n' "$@" >&2
@@ -38,6 +39,7 @@ die() {
 refuse_line() {
   printf 'The configuration line is not valid: %s\n' "$*" >&2
   echo "Nothing was changed. Copy the line from the panel again, and paste it as it is." >&2
+  line_refused=yes
   exit 2
 }
 
@@ -94,10 +96,8 @@ check_requirements() {
   fi
   [[ -f $HOST_KEY ]] || die "This server has no ed25519 host key ($HOST_KEY). Create it with: ssh-keygen -A"
 
-  if getent passwd sidus >/dev/null; then
-    is_our_user || die "This server already has a user named sidus, which was not created by Sidus Control." \
-      "Nothing was changed. Rename or delete that user, then run this again."
-  elif getent group sidus >/dev/null; then
+  refuse_other_sidus_user
+  if ! is_our_user && getent group sidus >/dev/null; then
     die "This server already has a group named sidus, which was not created by Sidus Control." \
       "Nothing was changed. If nothing uses it, delete it with: groupdel sidus"
   fi
@@ -105,6 +105,13 @@ check_requirements() {
 
 is_our_user() {
   [[ $(getent passwd sidus | cut -d: -f6) == "$CONFIG_DIR" ]]
+}
+
+refuse_other_sidus_user() {
+  if getent passwd sidus >/dev/null && ! is_our_user; then
+    die "This server already has a user named sidus, which was not created by Sidus Control." \
+      "Nothing was changed. Rename or delete that user, then run this again."
+  fi
 }
 
 read_line() {
@@ -124,6 +131,7 @@ parse_line() {
 
   [[ -n $line ]] || refuse_line "it is empty"
   ((${#line} <= 4000)) || refuse_line "it is too long" # terminals silently cut lines at 4095 characters
+  [[ $line != *[[:cntrl:]]* ]] || refuse_line "it contains a tab or another control character"
   [[ $line != *'  '* ]] || refuse_line "there must be only one space between the fields"
 
   IFS=' ' read -r -a words <<<"$line"
@@ -157,7 +165,7 @@ parse_line() {
     [[ -n ${field[docker-user]+set} ]] || refuse_line "docker-user is missing; it is needed when docker is rootless"
     docker_user=${field[docker-user]}
     [[ $docker_user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || refuse_line "docker-user is not a valid user name"
-    getent passwd "$docker_user" >/dev/null || refuse_line "docker-user: this server has no user named $docker_user"
+    getent passwd "$docker_user" >/dev/null || refuse_line "docker-user is $docker_user, but this server has no such user"
     [[ $docker_user != sidus && $(id -u "$docker_user") != 0 ]] || refuse_line "docker-user cannot be root or sidus"
   else
     [[ -z ${field[docker-user]+set} ]] || refuse_line "docker-user is only allowed when docker is rootless"
@@ -178,15 +186,36 @@ parse_line() {
 }
 
 check_apps_dir() {
-  local system='^/(etc|usr|bin|sbin|lib|lib64|boot|dev|proc|sys|run|root|tmp)(/|$)'
   [[ $apps_dir =~ ^/[A-Za-z0-9._/-]+$ ]] || refuse_line "apps-dir must be a full path with only letters, digits and . _ - /"
   [[ $apps_dir/ != *//* && $apps_dir/ != */./* && $apps_dir != *..* ]] || refuse_line "apps-dir cannot contain //, /./ or .."
   [[ $apps_dir == /*/* ]] || refuse_line "apps-dir must be at least two levels deep, like /srv/apps"
   # The second check is for links, like /var/run
-  if [[ $apps_dir =~ $system || $(realpath -m -- "$apps_dir") =~ $system ]]; then
+  if is_system_folder "$apps_dir" || is_system_folder "$(realpath -m -- "$apps_dir")"; then
     refuse_line "apps-dir cannot be in a system folder"
   fi
-  [[ ! -e $apps_dir || -d $apps_dir ]] || refuse_line "apps-dir: $apps_dir exists and is not a folder"
+  [[ ! -e $apps_dir || -d $apps_dir ]] || refuse_line "apps-dir is $apps_dir, which exists and is not a folder"
+}
+
+is_system_folder() {
+  [[ $1 =~ ^/(etc|usr|bin|sbin|lib|lib64|boot|dev|proc|sys|run|root|tmp)(/|$) ]]
+}
+
+# only_root_can_change <path>: every existing step of the path, also inside the links on the way, belongs to root
+# and nobody else can write there. A user who controls one step could redirect the rest of the path.
+only_root_can_change() {
+  local step steps
+  # namei prints one line for each step, like " drwxr-xr-x root root srv", and stops at the first missing one
+  local safe='^ *(d.{4}-..-|l.{9})[^ ]* root |^ *[^ ]+ - No such file or directory$'
+  mapfile -t steps < <(namei -mo -- "$1" 2>/dev/null)
+  ((${#steps[@]} > 1)) || return 1
+  for step in "${steps[@]:1}"; do
+    [[ $step =~ $safe ]] || return 1
+  done
+}
+
+ask_for_apps_dir() {
+  die "Users other than root can change a part of the path to $apps_dir, so root does not create folders there." \
+    "Nothing was changed. Create $apps_dir yourself, owned by ${docker_user:-root}, then run this again."
 }
 
 warn_if_docker_is_missing() {
@@ -234,24 +263,26 @@ put_file() {
 }
 
 create_apps_dir() {
-  if [[ -z $apps_dir || -d $apps_dir ]]; then return; fi
-  if [[ $docker != rootless ]]; then
-    install -d "$apps_dir"
-  elif parents_belong_to_root; then
-    install -d -o "$docker_user" -g "$(id -g "$docker_user")" "$apps_dir"
-  else
-    # Whoever owns a parent folder could turn it into a link to a system folder: here root must not create anything
-    runuser -u "$docker_user" -- mkdir -p -- "$apps_dir" ||
-      die "Nothing was changed. Create $apps_dir yourself, owned by $docker_user, then run this again."
-  fi
-}
+  local only_root='' folder
+  if [[ -z $apps_dir ]]; then return; fi
 
-parents_belong_to_root() {
-  local folder=$apps_dir
-  while [[ $folder != / ]]; do
-    folder=$(dirname "$folder")
-    if [[ $(stat -c %u "$folder" 2>/dev/null) == [1-9]* ]]; then return 1; fi
-  done
+  # Look again: a link on the way may have changed while the installer waited for the confirmation.
+  # The order matters: when only root can change the path, what realpath then answers stays true.
+  if only_root_can_change "$apps_dir"; then only_root=yes; fi
+  folder=$(realpath -m -- "$apps_dir")
+  if is_system_folder "$folder"; then
+    die "$apps_dir now leads to a system folder ($folder). Nothing was changed."
+  fi
+  if [[ -d $apps_dir ]]; then return; fi
+
+  if [[ -n $only_root ]]; then
+    install -d -o "${docker_user:-root}" -g "$(id -g "${docker_user:-root}")" "$folder"
+  elif [[ $docker == rootless ]]; then
+    # With the rights of the Docker user, who so gets nothing that they could not create themselves
+    runuser -u "$docker_user" -- mkdir -p -- "$apps_dir" || ask_for_apps_dir
+  else
+    ask_for_apps_dir
+  fi
 }
 
 create_user() {
@@ -263,7 +294,7 @@ create_user() {
 
 install_all() {
   create_apps_dir # first: it is the only step that can fail because of the line
-  stopped_halfway=yes
+  stopped_halfway="The setup stopped halfway. Solve the problem shown above and run it again, or undo it with --remove."
   install -d -o root -g root -m 0755 "$CONFIG_DIR" "$CONFIG_DIR/.ssh"
   create_user
 
@@ -277,7 +308,8 @@ install_all() {
     rm -f "$SUDOERS"
   else
     # "" means: without arguments
-    put_file 0440 "$SUDOERS" echo "sidus ALL=(${docker_user:-root}) NOPASSWD: $CONTAINERS \"\""
+    put_file 0440 "$SUDOERS" printf '%s\n' "# Installed by sidus-setup" \
+      "sidus ALL=(${docker_user:-root}) NOPASSWD: $CONTAINERS \"\""
   fi
 
   # Last, because from here on the panel can log in: whatever limits it must already be in place
@@ -287,30 +319,39 @@ install_all() {
 }
 
 remove_all() {
-  local apps_dir=''
-  if [[ ! -d $CONFIG_DIR ]] && ! is_our_user; then
+  local apps_dir='' file ours=()
+  refuse_other_sidus_user
+
+  # Each file is recognised by its content, so that they are found also if the user and /etc/sidus are gone
+  for file in "$SUDOERS" "$GATE" "$CONTAINERS" "$INSTALLED_COPY"; do
+    if grep -qsF "Installed by sidus-setup" "$file"; then ours+=("$file"); fi
+  done
+  if [[ ! -d $CONFIG_DIR ]] && ! is_our_user && ((${#ours[@]} == 0)); then
     echo "Sidus Control is not installed on this server: there is nothing to remove."
     return
   fi
   if [[ -f $CONFIG_DIR/config ]]; then apps_dir=$(sed -n 's/^APPS_DIR=//p' "$CONFIG_DIR/config"); fi
 
+  stopped_halfway="The removal stopped halfway. Solve the problem shown above and run it again."
   rm -rf "$CONFIG_DIR/.ssh" # first, so that the panel cannot log in again
   if is_our_user; then
     if pkill -KILL -u sidus; then sleep 1; fi
     userdel sidus
   fi
-  rm -f "$SUDOERS" "$GATE" "$CONTAINERS" "$INSTALLED_COPY"
-  rm -rf "$CONFIG_DIR" # last, so that an interrupted removal can be run again
+  rm -f "${ours[@]}"
+  rm -rf "$CONFIG_DIR"
+  stopped_halfway=''
 
   echo "Sidus Control was removed from this server."
   if [[ -n $apps_dir ]]; then echo "The apps folder was not touched: $apps_dir"; fi
 }
 
 on_exit() {
+  local code=$?
   rm -f "$unfinished_file"
-  if [[ -n $stopped_halfway ]]; then
-    echo "The setup stopped halfway. Solve the problem shown above and run it again, or undo it with --remove." >&2
-  fi
+  if [[ -n $stopped_halfway ]]; then echo "$stopped_halfway" >&2; fi
+  # A tool that failed ends the script with its own code, which could look like one of ours
+  if ((code != 0)) && [[ -z $line_refused ]]; then exit 1; fi
 }
 
 main() {
@@ -319,6 +360,9 @@ main() {
     '' | --yes)
       check_requirements
       read_line
+      if [[ $docker == root && -n $apps_dir && ! -d $apps_dir ]]; then
+        only_root_can_change "$apps_dir" || ask_for_apps_dir
+      fi
       show_summary
       warn_if_docker_is_missing
       if [[ $* != --yes ]]; then confirm; fi

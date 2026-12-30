@@ -44,12 +44,17 @@ assert_eq 1 "$(status_of install_with "$OK")"
 assert_says group
 groupdel sidus
 useradd --create-home sidus
-before=$(getent passwd sidus; ls -lA /home/sidus)
+mkdir /etc/sidus
+echo "sidus ALL=(root) NOPASSWD: /usr/bin/true" >/etc/sudoers.d/sidus
+theirs() { getent passwd sidus; ls -lA /home/sidus /etc/sidus; cat /etc/sudoers.d/sidus; }
+before=$(theirs)
 assert_eq 1 "$(status_of install_with "$OK")"
 assert_says "already has a user named sidus"
-assert_eq 0 "$(status_of bash "$SETUP" --remove)"
-assert_eq "$before" "$(getent passwd sidus; ls -lA /home/sidus)"
+assert_eq 1 "$(status_of bash "$SETUP" --remove)"
+assert_says "already has a user named sidus"
+assert_eq "$before" "$(theirs)"
 userdel -r sidus 2>/dev/null
+rm -r /etc/sidus /etc/sudoers.d/sidus
 assert_untouched
 
 # A Docker that is not running is only a warning

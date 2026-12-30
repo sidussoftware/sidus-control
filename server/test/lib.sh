@@ -22,8 +22,9 @@ status_of() {
   echo $?
 }
 
+# fail <reason>: ends the case, naming the line of the case (the outermost caller) that failed
 fail() {
-  echo "  $(basename "${BASH_SOURCE[2]}"), line ${BASH_LINENO[1]}: $1" >&2
+  echo "  $(basename "${BASH_SOURCE[-1]}"), line ${BASH_LINENO[-2]}: $1" >&2
   if [[ -s $OUTPUT ]]; then sed 's/^/  | /' "$OUTPUT" >&2; fi
   exit 1
 }

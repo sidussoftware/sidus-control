@@ -29,5 +29,25 @@ assert_eq 0 "$(status_of bash "$SETUP" --remove)"
 rm -r /srv/apps
 assert_untouched
 
+assert_eq 0 "$(status_of install_with "$OK")"
+userdel sidus
+rm -r /etc/sidus
+echo "# somebody else's" >/usr/local/bin/sidus-gate
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+assert_eq "# somebody else's" "$(cat /usr/local/bin/sidus-gate)"
+rm -r /srv/apps /usr/local/bin/sidus-gate
+assert_untouched
+
+# A tool that fails: the administrator is told, and can run it again
+assert_eq 0 "$(status_of install_with "$OK")"
+printf '#!/bin/sh\nexit 8\n' >/usr/local/sbin/userdel
+chmod +x /usr/local/sbin/userdel
+assert_eq 1 "$(status_of bash "$SETUP" --remove)"
+assert_says "stopped halfway"
+rm /usr/local/sbin/userdel
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+rm -r /srv/apps
+assert_untouched
+
 # It can be installed again
 assert_eq 0 "$(status_of install_with "$OK")"
