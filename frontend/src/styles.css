@@ -1,0 +1,242 @@
+:root {
+  --text: #16181d;
+  --muted: #5b616b;
+  --line: #cfd3d9;
+  --control-line: #8b919b;
+  --accent: #1b5fbf;
+  --accent-dark: #0f4a96;
+  --problem: #a81f20;
+  --dark: #16181d;
+
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: var(--text);
+  background: #fff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Only the page itself moves the focus here, to say where the new content starts. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Frame */
+
+.header {
+  color: #fff;
+  background: var(--dark);
+}
+
+.header-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  max-width: 1184px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px 24px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.header .button {
+  border-color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+}
+
+.header :focus-visible {
+  outline-color: #6aabf1;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 36px 24px 48px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
+}
+
+.page-login {
+  gap: 24px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* A page title with a line below it */
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Controls */
+
+.button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  cursor: pointer;
+}
+
+.button-primary {
+  border-color: var(--accent);
+  font-weight: 500;
+  color: #fff;
+  background: var(--accent);
+}
+
+.button-primary:hover {
+  background: var(--accent-dark);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label {
+  font-weight: 500;
+}
+
+.field-input {
+  display: flex;
+  gap: 8px;
+}
+
+.field input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+}
+
+.field input[aria-invalid] {
+  border: 2px solid var(--problem);
+}
+
+.field-error {
+  font-weight: 500;
+  color: var(--problem);
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Content */
+
+.status {
+  display: inline-flex;
+  gap: 8px;
+}
+
+/* In the middle of the first line, however many there are. */
+.status svg {
+  flex: none;
+  height: 1.45em;
+  stroke: #fff;
+}
+
+.status-problem {
+  font-weight: 500;
+  color: var(--problem);
+}
+
+.status-neutral {
+  color: var(--muted);
+}
+
+.secret {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 6px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 600;
+}

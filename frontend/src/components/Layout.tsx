@@ -1,0 +1,57 @@
+import { useMutation } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useLocation } from 'react-router'
+import { api } from '../api/client'
+import type { Language } from '../i18n'
+import { Button } from './Button'
+import { ErrorMessage } from './ErrorMessage'
+import { useFocusOnChange } from './focus'
+
+/**
+ * The frame of every page.
+ *
+ * @param loggedIn also shows the logout, and stores the language in the account
+ */
+export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: ReactNode }) {
+  const { t, i18n } = useTranslation()
+  const { pathname, key } = useLocation()
+  // The first page of a visit has the key "default", and starts from the top like any other site.
+  const main = useFocusOnChange<HTMLElement>(pathname, key !== 'default')
+
+  const other: Language = i18n.language === 'it' ? 'en' : 'it'
+  const changeLanguage = useMutation({
+    mutationFn: async (language: Language) => {
+      await i18n.changeLanguage(language)
+      if (loggedIn) {
+        await api('/auth/me/language', { method: 'PUT', body: JSON.stringify({ language }) })
+      }
+    },
+  })
+  const logOut = useMutation({
+    mutationFn: () => api('/auth/logout', { method: 'POST' }),
+    // With a page load, so that no data stays in memory or behind the back button.
+    onSuccess: () => window.location.replace('/login'),
+  })
+  const error = logOut.error ?? changeLanguage.error
+
+  return (
+    <>
+      <header className="header">
+        <div className="header-content">
+          {loggedIn ? <Link to="/">Sidus Control</Link> : <span>Sidus Control</span>}
+          <div className="actions">
+            <Button lang={other} onClick={() => changeLanguage.mutate(other)}>
+              {other === 'it' ? 'Italiano' : 'English'}
+            </Button>
+            {loggedIn && <Button onClick={() => logOut.mutate()}>{t('layout.logOut')}</Button>}
+          </div>
+        </div>
+      </header>
+      <main ref={main} tabIndex={-1}>
+        {error && <ErrorMessage error={error} />}
+        {children}
+      </main>
+    </>
+  )
+}

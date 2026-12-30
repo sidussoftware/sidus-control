@@ -1,0 +1,72 @@
+{
+  "layout": {
+    "logOut": "Esci"
+  },
+  "field": {
+    "show": "Mostra",
+    "showPassword": "Mostra password",
+    "hide": "Nascondi",
+    "hidePassword": "Nascondi password"
+  },
+  "overview": {
+    "title": "Panoramica"
+  },
+  "account": {
+    "username": "Nome utente",
+    "password": "Password",
+    "code": "Codice a 6 cifre"
+  },
+  "login": {
+    "title": "Accedi",
+    "codeHint": "Lo trovi nella tua app di autenticazione.",
+    "submit": "Accedi"
+  },
+  "setup": {
+    "title": "Primo accesso",
+    "step": "Passo {{step}} di 3",
+    "continue": "Continua",
+    "back": "Indietro",
+    "codeTitle": "Inserisci il codice di configurazione",
+    "setupCode": "Codice di configurazione",
+    "setupCodeHint": "È nel log del pannello, nella riga con scritto “setup code”.",
+    "accountTitle": "Scegli nome utente e password",
+    "usernameHint": "Lettere, cifre e . _ @ -",
+    "passwordHint": "Almeno 12 caratteri.",
+    "appTitle": "Collega l'app di autenticazione",
+    "scan": "Inquadra il codice QR con un'app di autenticazione sul telefono. Ti darà un codice a ogni accesso.",
+    "qr": "Codice QR per l'app di autenticazione",
+    "secret": "Non riesci a inquadrarlo? Scrivi questa chiave nell'app:",
+    "codeHint": "Quello che l'app mostra per Sidus Control.",
+    "wrongCode": "Il codice non è giusto. Aspetta il prossimo e riprova; se non va ancora, controlla che l'ora del telefono sia esatta.",
+    "submit": "Crea l'account"
+  },
+  "errors": {
+    "UNKNOWN": "Qualcosa è andato storto. Riprova tra poco.",
+    "NETWORK": "Il pannello non risponde. Controlla la connessione e riprova.",
+    "BAD_REQUEST": "Alcuni dati non vanno bene. Controllali e riprova.",
+    "UNAUTHORIZED": "La sessione è finita. Accedi di nuovo.",
+    "FORBIDDEN": "Il pannello ha rifiutato la richiesta. Ricarica la pagina e riprova.",
+    "NOT_FOUND": "Non trovato. Forse nel frattempo è stato tolto.",
+    "INTERNAL_SERVER_ERROR": "Il pannello ha avuto un problema. Riprova; se succede ancora, guarda il suo log.",
+    "INVALID_CREDENTIALS": "Nome utente, password o codice sbagliati. Ogni codice vale una volta sola: se l'hai già usato, aspetta il prossimo.",
+    "TOO_MANY_ATTEMPTS_one": "Troppi tentativi sbagliati. Riprova tra un minuto.",
+    "TOO_MANY_ATTEMPTS_other": "Troppi tentativi sbagliati. Riprova tra {{count}} minuti.",
+    "INVALID_SETUP_CODE": "Il codice di configurazione non è giusto. Usa l'ultimo scritto nel log: cambia a ogni avvio del pannello.",
+    "ALREADY_SET_UP": "L'account è già stato creato.",
+    "NAME_TAKEN": "C'è già un server con questo nome.",
+    "ADDRESS_TAKEN": "C'è già un server con questo indirizzo e questa porta.",
+    "FINGERPRINT_MISMATCH": "L'impronta del server non è quella che hai confermato. Verifica di nuovo il collegamento.",
+    "UNREACHABLE": "Il server non risponde. Controlla l'indirizzo, la porta SSH e il firewall.",
+    "ROOTLESS_SUBNET": "Se il pannello gira in Docker rootless, non può raggiungere gli indirizzi che iniziano con 10.0.2. Usa un altro indirizzo del server.",
+    "KEY_REJECTED": "Il server risponde ma non fa entrare il pannello. Lancia lì l'installatore con la riga di configurazione di questo server.",
+    "HOST_KEY_CHANGED": "L'identità del server è cambiata. Se non l'hai reinstallato, scopri perché prima di confermarla di nuovo.",
+    "SCRIPT_FAILED": "Il pannello è entrato nel server, ma lo script non ha funzionato o ci ha messo troppo. Riprova, o rilancia l'installatore.",
+    "INVALID_RESPONSE": "Il pannello non capisce la risposta del server. Rilancia l'installatore della stessa versione del pannello.",
+    "fields": {
+      "required": "Compila questo campo.",
+      "username": "Usa da 1 a 64 caratteri: lettere, cifre e . _ @ -",
+      "password": "Usa da 12 a 72 caratteri. Le lettere accentate e le emoji valgono più di uno.",
+      "code": "Scrivi le 6 cifre che vedi nell'app."
+    }
+  }
+}

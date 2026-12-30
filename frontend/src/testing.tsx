@@ -1,0 +1,74 @@
+import { cleanup, render } from '@testing-library/react'
+import { afterEach, expect, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+import App from './App'
+import i18n, { type Language } from './i18n'
+
+interface Reply {
+  status?: number
+  body?: unknown
+  headers?: Record<string, string>
+}
+
+interface SentRequest {
+  method: string
+  path: string
+  headers: Headers
+  body: unknown
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/**
+ * Answers the API calls, by "METHOD /path". A list gives one reply per call, and the last one for
+ * all the calls after. Returns the requests sent.
+ */
+export function mockApi(replies: Record<string, Reply | Reply[]>) {
+  const requests: SentRequest[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? 'GET'
+    const path = url.replace('/api/v1', '')
+    const sent = requests.filter((r) => r.method === method && r.path === path).length
+    requests.push({
+      method,
+      path,
+      headers: new Headers(init.headers),
+      body: init.body ? JSON.parse(init.body as string) : undefined,
+    })
+    const reply = replies[`${method} ${path}`]
+    if (!reply) throw new TypeError(`No reply for ${method} ${path}`)
+    const {
+      status = 200,
+      body,
+      headers,
+    } = Array.isArray(reply) ? reply[Math.min(sent, reply.length - 1)] : reply
+    return new Response(status === 204 ? null : JSON.stringify(body), { status, headers })
+  })
+  return requests
+}
+
+/** Records the full page loads, which jsdom cannot do. */
+export function mockPageLoads() {
+  const replace = vi.fn<(url: string) => void>()
+  const real = window.location
+  const get = (_: object, key: string | symbol) =>
+    key === 'replace' ? replace : Reflect.get(real, key)
+  vi.stubGlobal('location', new Proxy({}, { get }))
+  return replace
+}
+
+export async function renderApp(path: string, language: Language = 'en') {
+  await i18n.changeLanguage(language)
+  window.history.replaceState(null, '', path)
+  return render(<App />)
+}
+
+export async function expectAccessible(container: Element) {
+  // jsdom cannot compute colours, so contrast is not checkable here.
+  const results = await axe(container, { rules: { 'color-contrast': { enabled: false } } })
+  expect(results.violations).toEqual([])
+}

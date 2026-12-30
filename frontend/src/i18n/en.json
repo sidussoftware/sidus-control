@@ -1,0 +1,72 @@
+{
+  "layout": {
+    "logOut": "Log out"
+  },
+  "field": {
+    "show": "Show",
+    "showPassword": "Show password",
+    "hide": "Hide",
+    "hidePassword": "Hide password"
+  },
+  "overview": {
+    "title": "Overview"
+  },
+  "account": {
+    "username": "Username",
+    "password": "Password",
+    "code": "6-digit code"
+  },
+  "login": {
+    "title": "Log in",
+    "codeHint": "You find it in your authenticator app.",
+    "submit": "Log in"
+  },
+  "setup": {
+    "title": "First access",
+    "step": "Step {{step}} of 3",
+    "continue": "Continue",
+    "back": "Back",
+    "codeTitle": "Enter the setup code",
+    "setupCode": "Setup code",
+    "setupCodeHint": "It is in the panel's log, on the line that says “setup code”.",
+    "accountTitle": "Choose a username and password",
+    "usernameHint": "Letters, digits and . _ @ -",
+    "passwordHint": "At least 12 characters.",
+    "appTitle": "Connect your authenticator app",
+    "scan": "Scan the QR code with an authenticator app on your phone. It will give you a code each time you log in.",
+    "qr": "QR code for the authenticator app",
+    "secret": "Can't scan it? Type this key in the app:",
+    "codeHint": "The one the app shows for Sidus Control.",
+    "wrongCode": "This code is not right. Wait for the next one and try again; if it still fails, check that your phone shows the right time.",
+    "submit": "Create account"
+  },
+  "errors": {
+    "UNKNOWN": "Something went wrong. Try again in a while.",
+    "NETWORK": "The panel is not answering. Check your connection and try again.",
+    "BAD_REQUEST": "Some of the data is not valid. Check it and try again.",
+    "UNAUTHORIZED": "Your session has ended. Log in again.",
+    "FORBIDDEN": "The panel refused the request. Reload the page and try again.",
+    "NOT_FOUND": "Not found. It may have been removed in the meantime.",
+    "INTERNAL_SERVER_ERROR": "The panel had a problem. Try again; if it happens again, look at its log.",
+    "INVALID_CREDENTIALS": "Wrong username, password or code. Each code works only once: if you have already used it, wait for the next one.",
+    "TOO_MANY_ATTEMPTS_one": "Too many failed attempts. Try again in a minute.",
+    "TOO_MANY_ATTEMPTS_other": "Too many failed attempts. Try again in {{count}} minutes.",
+    "INVALID_SETUP_CODE": "This setup code is not right. Use the last one in the log: it changes each time the panel starts.",
+    "ALREADY_SET_UP": "The account has already been created.",
+    "NAME_TAKEN": "Another server already has this name.",
+    "ADDRESS_TAKEN": "Another server already has this address and port.",
+    "FINGERPRINT_MISMATCH": "The server's fingerprint is not the one you confirmed. Check the connection again.",
+    "UNREACHABLE": "The server is not answering. Check its address, its SSH port and its firewall.",
+    "ROOTLESS_SUBNET": "If the panel runs in rootless Docker, it cannot reach addresses that start with 10.0.2. Use another address of the server.",
+    "KEY_REJECTED": "The server answers but does not let the panel in. Run the installer on it with this server's configuration line.",
+    "HOST_KEY_CHANGED": "The server's identity has changed. If you did not reinstall it, find out why before you confirm it again.",
+    "SCRIPT_FAILED": "The panel got into the server, but the script failed or took too long. Try again, or run the installer again.",
+    "INVALID_RESPONSE": "The panel does not understand the server's answer. Run the installer of the same version as the panel.",
+    "fields": {
+      "required": "Fill in this field.",
+      "username": "Use 1 to 64 characters: letters, digits and . _ @ -",
+      "password": "Use 12 to 72 characters. Accented letters and emoji count for more than one.",
+      "code": "Enter the 6 digits the app shows."
+    }
+  }
+}
