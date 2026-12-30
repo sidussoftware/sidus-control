@@ -1,7 +1,8 @@
 {
   "layout": {
     "logOut": "Esci",
-    "unavailable": "Pannello non disponibile"
+    "unavailable": "Pannello non disponibile",
+    "reload": "Ricarica la pagina"
   },
   "field": {
     "show": "Mostra",
@@ -10,7 +11,27 @@
     "hidePassword": "Nascondi password"
   },
   "overview": {
-    "title": "Panoramica"
+    "title": "Panoramica",
+    "back": "Torna alla panoramica",
+    "addServer": "Aggiungi server",
+    "reachable_one": "{{count}} server su {{total}} raggiungibile.",
+    "reachable_other": "{{count}} server su {{total}} raggiungibili.",
+    "invitation": "Qui vedrai come stanno i tuoi server e i loro container.",
+    "headline": {
+      "empty": "Aggiungi il tuo primo server",
+      "unreachable_one": "{{name}} non risponde",
+      "unreachable_other": "{{count}} server non rispondono",
+      "hostKey_one": "L'identità di {{name}} è cambiata",
+      "hostKey_other": "L'identità di {{count}} server è cambiata",
+      "docker_one": "Docker non risponde su {{name}}",
+      "docker_other": "Docker non risponde su {{count}} server",
+      "containers_one": "Un container da controllare",
+      "containers_other": "{{count}} container da controllare",
+      "pending_one": "{{name}} non è ancora stato letto",
+      "pending_other": "{{count}} server non sono ancora stati letti",
+      "ok": "Tutto in ordine",
+      "outdated": "Dati non aggiornati"
+    }
   },
   "account": {
     "username": "Nome utente",
@@ -41,6 +62,91 @@
     "wrongCode": "Il codice non è giusto. Aspetta il prossimo e riprova; se non va ancora, controlla che l'ora del telefono sia esatta.",
     "submit": "Crea l'account"
   },
+  "refresh": {
+    "last": "Ultimo aggiornamento alle {{time}}.",
+    "last_date": "Ultimo aggiornamento il {{time}}.",
+    "failed": "Aggiornamento non riuscito: i dati qui sotto possono essere vecchi. Il pannello riprova da solo."
+  },
+  "server": {
+    "title": "Server",
+    "notFound": "Server non trovato",
+    "notFoundHint": "Forse è stato tolto, o l'indirizzo della pagina è sbagliato.",
+    "status": {
+      "PENDING": "Non ancora letto",
+      "OK": "Raggiungibile",
+      "UNREACHABLE": "Non risponde da {{since}}",
+      "HOST_KEY_CHANGED": "L'identità è cambiata"
+    },
+    "cpu": "CPU",
+    "memory": "RAM",
+    "disk": "Disco",
+    "network": "Rete",
+    "ofCores_one": "di {{count}} core",
+    "ofCores_other": "di {{count}} core",
+    "usage": "{{used}} di {{total}}",
+    "of": "di {{total}}",
+    "networkNow": "Rete: {{in}} in, {{out}} out",
+    "uptime": "Acceso da {{since}}",
+    "size_one": "{{count}} core, {{memory}} di RAM, {{disk}} di disco.",
+    "size_other": "{{count}} core, {{memory}} di RAM, {{disk}} di disco.",
+    "healthy": "{{ok}} container su {{total}} in salute",
+    "noContainers": "Nessun container",
+    "noDocker": "Docker non è installato",
+    "dockerDown": "Docker non risponde",
+    "lastValues": "Valori delle {{time}}, ultimo contatto riuscito.",
+    "lastValues_date": "Valori del {{time}}, ultimo contatto riuscito.",
+    "neverRead": "Nessun valore finora.",
+    "pending": "I primi valori arrivano entro un minuto da quando confermi l'impronta.",
+    "scriptOutdated": "Lo script su questo server è vecchio. Rilancia l'installatore.",
+    "role": {
+      "APPS": "Può ospitare app nella cartella {{appsDir}}.",
+      "READ_ONLY": "Sola lettura: non ospita app e i container non si possono modificare da qui."
+    }
+  },
+  "chart": {
+    "title": "Andamento",
+    "range": "Periodo",
+    "ranges": {
+      "1h": "1 h",
+      "6h": "6 h",
+      "24h": "24 h",
+      "7d": "7 g",
+      "30d": "30 g"
+    },
+    "now": "adesso",
+    "usage": "utilizzo",
+    "in": "in entrata",
+    "out": "in uscita",
+    "values": "media {{avg}}, massimo {{max}}",
+    "gap": "Nessun dato",
+    "empty": "Nessun dato in questo periodo."
+  },
+  "container": {
+    "title": "Container",
+    "app": "App",
+    "server": "Server",
+    "name": "Container",
+    "version": "Versione",
+    "state": "Stato",
+    "cpu": "CPU",
+    "memory": "Memoria",
+    "none": "Nessun container.",
+    "noDocker": "Docker non è installato: si vede solo l'andamento del server.",
+    "notRead": "I container non sono ancora stati letti.",
+    "status": {
+      "OK": "Attivo da {{since}}",
+      "STARTING": "In avvio da {{since}}",
+      "FINISHED": "Terminato da {{since}}",
+      "PAUSED": "In pausa da {{since}}",
+      "UNHEALTHY": "Non risponde al controllo da {{since}}",
+      "STOPPED": "Fermo da {{since}}",
+      "RESTARTING": "Si riavvia da solo, da {{since}}",
+      "UNKNOWN": "Sconosciuto da {{since}}",
+      "UNKNOWN_server": "Sconosciuto, server irraggiungibile",
+      "UNKNOWN_docker": "Sconosciuto, Docker non risponde",
+      "UNKNOWN_pending": "Sconosciuto, server non ancora letto"
+    }
+  },
   "errors": {
     "UNKNOWN": "Qualcosa è andato storto. Riprova tra poco.",
     "NETWORK": "Il pannello non risponde. Controlla la connessione e riprova.",
@@ -63,6 +169,7 @@
     "HOST_KEY_CHANGED": "L'identità del server è cambiata. Se non l'hai reinstallato, scopri perché prima di confermarla di nuovo.",
     "SCRIPT_FAILED": "Il pannello è entrato nel server, ma lo script non ha funzionato o ci ha messo troppo. Riprova, o rilancia l'installatore.",
     "INVALID_RESPONSE": "Il pannello non capisce la risposta del server. Rilancia l'installatore della stessa versione del pannello.",
+    "DOCKER_UNREACHABLE": "Docker non risponde su questo server: i container non si possono leggere. Controlla lì che Docker sia acceso.",
     "fields": {
       "required": "Compila questo campo.",
       "username": "Usa da 1 a 64 caratteri: lettere, cifre e . _ @ -",

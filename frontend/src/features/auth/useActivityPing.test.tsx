@@ -11,11 +11,12 @@ function Page() {
     <>
       <p>{useActivityPing().data?.username}</p>
       <Link to="/servers/1">Server</Link>
+      <Link to="/servers/1?range=7d">7 days</Link>
     </>
   )
 }
 
-it('pings /auth/me without X-Background when the route changes', async () => {
+it('pings /auth/me without X-Background when the address changes', async () => {
   const requests = mockApi({ 'GET /auth/me': { body: { username: 'ana', language: 'en' } } })
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -27,9 +28,13 @@ it('pings /auth/me without X-Background when the route changes', async () => {
   await screen.findByText('ana')
   expect(requests).toHaveLength(1)
 
-  await userEvent.click(screen.getByRole('link'))
+  await userEvent.click(screen.getByRole('link', { name: 'Server' }))
 
   await waitFor(() => expect(requests).toHaveLength(2))
   expect(requests[1].path).toBe('/auth/me')
   expect(requests[1].headers.has('X-Background')).toBe(false)
+
+  await userEvent.click(screen.getByRole('link', { name: '7 days' }))
+
+  await waitFor(() => expect(requests).toHaveLength(3))
 })

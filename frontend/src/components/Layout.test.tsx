@@ -63,7 +63,8 @@ it('says so when the panel does not answer', async () => {
 })
 
 it('says so when the logout fails', async () => {
-  mockApi({ 'GET /auth/me': me })
+  const none = { body: [] }
+  mockApi({ 'GET /auth/me': me, 'GET /servers': none, 'GET /containers': none })
   await renderApp('/')
 
   await userEvent.click(await screen.findByRole('button', { name: 'Esci' }))

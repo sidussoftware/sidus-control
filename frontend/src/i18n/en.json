@@ -1,7 +1,8 @@
 {
   "layout": {
     "logOut": "Log out",
-    "unavailable": "Panel unavailable"
+    "unavailable": "Panel unavailable",
+    "reload": "Reload the page"
   },
   "field": {
     "show": "Show",
@@ -10,7 +11,27 @@
     "hidePassword": "Hide password"
   },
   "overview": {
-    "title": "Overview"
+    "title": "Overview",
+    "back": "Back to the overview",
+    "addServer": "Add server",
+    "reachable_one": "Servers reachable: {{count}} of {{total}}.",
+    "reachable_other": "Servers reachable: {{count}} of {{total}}.",
+    "invitation": "Here you will see how your servers and their containers are doing.",
+    "headline": {
+      "empty": "Add your first server",
+      "unreachable_one": "{{name}} is not answering",
+      "unreachable_other": "{{count}} servers are not answering",
+      "hostKey_one": "The identity of {{name}} has changed",
+      "hostKey_other": "The identity of {{count}} servers has changed",
+      "docker_one": "Docker is not answering on {{name}}",
+      "docker_other": "Docker is not answering on {{count}} servers",
+      "containers_one": "One container to check",
+      "containers_other": "{{count}} containers to check",
+      "pending_one": "{{name}} has not been read yet",
+      "pending_other": "{{count}} servers have not been read yet",
+      "ok": "Everything is fine",
+      "outdated": "The data is not up to date"
+    }
   },
   "account": {
     "username": "Username",
@@ -41,6 +62,91 @@
     "wrongCode": "This code is not right. Wait for the next one and try again; if it still fails, check that your phone shows the right time.",
     "submit": "Create account"
   },
+  "refresh": {
+    "last": "Last update at {{time}}.",
+    "last_date": "Last update on {{time}}.",
+    "failed": "The last refresh failed: the data below may be old. The panel keeps trying."
+  },
+  "server": {
+    "title": "Server",
+    "notFound": "Server not found",
+    "notFoundHint": "It may have been removed, or the address of the page is wrong.",
+    "status": {
+      "PENDING": "Not read yet",
+      "OK": "Reachable",
+      "UNREACHABLE": "Not answering for {{since}}",
+      "HOST_KEY_CHANGED": "Its identity has changed"
+    },
+    "cpu": "CPU",
+    "memory": "RAM",
+    "disk": "Disk",
+    "network": "Network",
+    "ofCores_one": "of {{count}} core",
+    "ofCores_other": "of {{count}} cores",
+    "usage": "{{used}} of {{total}}",
+    "of": "of {{total}}",
+    "networkNow": "Network: {{in}} in, {{out}} out",
+    "uptime": "Up for {{since}}",
+    "size_one": "{{count}} core, {{memory}} of RAM, {{disk}} of disk.",
+    "size_other": "{{count}} cores, {{memory}} of RAM, {{disk}} of disk.",
+    "healthy": "Healthy containers: {{ok}} of {{total}}",
+    "noContainers": "No containers",
+    "noDocker": "Docker is not installed",
+    "dockerDown": "Docker is not answering",
+    "lastValues": "Values from {{time}}, the last successful contact.",
+    "lastValues_date": "Values from {{time}}, the last successful contact.",
+    "neverRead": "No values so far.",
+    "pending": "The first values arrive within a minute after you confirm the fingerprint.",
+    "scriptOutdated": "The script on this server is old. Run the installer again.",
+    "role": {
+      "APPS": "It can host apps in the folder {{appsDir}}.",
+      "READ_ONLY": "Read-only: it hosts no apps, and its containers cannot be changed from here."
+    }
+  },
+  "chart": {
+    "title": "History",
+    "range": "Period",
+    "ranges": {
+      "1h": "1 h",
+      "6h": "6 h",
+      "24h": "24 h",
+      "7d": "7 d",
+      "30d": "30 d"
+    },
+    "now": "now",
+    "usage": "usage",
+    "in": "in",
+    "out": "out",
+    "values": "average {{avg}}, maximum {{max}}",
+    "gap": "No data",
+    "empty": "No data in this period."
+  },
+  "container": {
+    "title": "Containers",
+    "app": "App",
+    "server": "Server",
+    "name": "Container",
+    "version": "Version",
+    "state": "Status",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "none": "No containers.",
+    "noDocker": "Docker is not installed: only the server's history is shown.",
+    "notRead": "The containers have not been read yet.",
+    "status": {
+      "OK": "Running for {{since}}",
+      "STARTING": "Starting for {{since}}",
+      "FINISHED": "Finished {{since}} ago",
+      "PAUSED": "Paused for {{since}}",
+      "UNHEALTHY": "Failing its health check for {{since}}",
+      "STOPPED": "Stopped for {{since}}",
+      "RESTARTING": "Restarting by itself for {{since}}",
+      "UNKNOWN": "Unknown for {{since}}",
+      "UNKNOWN_server": "Unknown, the server cannot be reached",
+      "UNKNOWN_docker": "Unknown, Docker is not answering",
+      "UNKNOWN_pending": "Unknown, server not read yet"
+    }
+  },
   "errors": {
     "UNKNOWN": "Something went wrong. Try again in a while.",
     "NETWORK": "The panel is not answering. Check your connection and try again.",
@@ -63,6 +169,7 @@
     "HOST_KEY_CHANGED": "The server's identity has changed. If you did not reinstall it, find out why before you confirm it again.",
     "SCRIPT_FAILED": "The panel got into the server, but the script failed or took too long. Try again, or run the installer again.",
     "INVALID_RESPONSE": "The panel does not understand the server's answer. Run the installer of the same version as the panel.",
+    "DOCKER_UNREACHABLE": "Docker is not answering on this server, so its containers cannot be read. Check there that Docker is running.",
     "fields": {
       "required": "Fill in this field.",
       "username": "Use 1 to 64 characters: letters, digits and . _ @ -",

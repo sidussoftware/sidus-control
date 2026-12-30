@@ -1,6 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import i18n, { formatBytes, formatRate, formatSince } from '.'
+import i18n, {
+  formatBytes,
+  formatMegabits,
+  formatMoment,
+  formatPercent,
+  formatRate,
+  formatSince,
+  formatUsage,
+} from '.'
 import en from './en.json'
+import script from '../../../server/sidus-setup.sh?raw'
 import it_ from './it.json'
 
 afterEach(() => vi.restoreAllMocks())
@@ -40,21 +49,39 @@ it.each([
   expect(document.documentElement.lang).toBe(language)
 })
 
-it('has a text for every code of the backend', () => {
-  const sources: string[] = Object.values(
-    import.meta.glob('../../../backend/src/main/java/**/*.java', {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    }),
-  )
-  const java = sources.join('\n')
+const java = Object.values<string>(
+  import.meta.glob('../../../backend/src/main/java/**/*.java', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+).join('\n')
+
+const enumValues = (name: string) =>
+  java
+    .match(new RegExp(`enum ${name} \\{(.*?)[;}]`, 's'))![1]
+    .replace(/\/\*.*?\*\//gs, '')
+    .match(/\b[A-Z][A-Z_]+\b/g)!
+
+it.each([
+  ['server.status', enumValues('ServerStatus'), 'HOST_KEY_CHANGED'],
+  ['server.role', enumValues('Role'), 'APPS'],
+  ['container.status', enumValues('ContainerStatus'), 'RESTARTING'],
+])('has a text for every %s of the backend', (prefix, values, known) => {
+  expect(values).toContain(known)
+  for (const value of values) {
+    expect(texts.en[`${prefix}.${value}`], value).toBeDefined()
+    expect(texts.it[`${prefix}.${value}`], value).toBeDefined()
+  }
+})
+
+it('has a text for every code of the backend and of the script on the servers', () => {
   const all = (pattern: RegExp) => [...java.matchAll(pattern)].map((match) => match[1])
-  const reasons = java.match(/enum Reason \{(.*?)\n {2}\}/s)![1].replace(/\/\*.*?\*\//gs, '')
   const codes = [
     // Every constant-like text, so that a new code cannot be missed.
     ...all(/"([A-Z][A-Z_]{3,})"/g).filter((text) => text !== 'LC_ALL'),
-    ...(reasons.match(/[A-Z_]+/g) ?? []),
+    ...enumValues('Reason'),
+    ...[...script.matchAll(/"containersError":"([A-Z_]+)"/g)].map((match) => match[1]),
     ...all(/ErrorResponseException\(\s*HttpStatus\.(\w+)/g),
     'BAD_REQUEST', // the framework's own
     'INTERNAL_SERVER_ERROR',
@@ -62,7 +89,9 @@ it('has a text for every code of the backend', () => {
     'UNKNOWN',
   ]
 
-  expect(codes).toEqual(expect.arrayContaining(['ADDRESS_TAKEN', 'KEY_REJECTED', 'NOT_FOUND']))
+  expect(codes).toEqual(
+    expect.arrayContaining(['ADDRESS_TAKEN', 'KEY_REJECTED', 'NOT_FOUND', 'DOCKER_UNREACHABLE']),
+  )
   for (const code of codes) {
     for (const language of ['en', 'it'] as const) {
       const key = `errors.${code}`
@@ -137,4 +166,30 @@ it('writes sizes, rates and durations in the current language', async () => {
     '3 hours',
     '21 days',
   ])
+})
+
+it('writes how much is used in the unit of the total', async () => {
+  const GB = 1024 ** 3
+  await i18n.changeLanguage('it')
+  const usage = (used: number, total: number) =>
+    Object.values(formatUsage(used, total)).join(' / ').replaceAll('\u00a0', ' ')
+
+  expect(usage(2.2 * GB, 3.8 * GB)).toBe('2,2 / 3,8 GB')
+  expect(usage(1.02 * GB, 3.8 * GB)).toBe('1,0 / 3,8 GB')
+  expect(usage(0.3 * GB, 38 * GB)).toBe('0 / 38 GB')
+  expect(usage(12 * GB, 38 * GB)).toBe('12 / 38 GB')
+  expect(usage(0, 0)).toBe('0,0 / 0 byte')
+  expect(formatPercent(8.6)).toBe('9%')
+  expect(formatMegabits(525_000)).toBe('4,2')
+})
+
+it('writes a moment with its date only when it is not today', async () => {
+  await i18n.changeLanguage('it')
+  const now = new Date(2026, 11, 30, 0, 5)
+
+  expect(formatMoment(new Date(2026, 11, 30, 0, 1), now)).toEqual({ time: '00:01' })
+  expect(formatMoment(new Date(2026, 11, 29, 23, 59), now)).toEqual({
+    context: 'date',
+    time: '29 dic, 23:59',
+  })
 })

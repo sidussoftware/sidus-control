@@ -1,0 +1,66 @@
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { useContainers, useServers } from '../../api/queries'
+import { ErrorMessage } from '../../components/ErrorMessage'
+import { LastUpdate } from '../../components/LastUpdate'
+import { usePageTitle } from '../../components/usePageTitle'
+import { ContainerTable } from './ContainerTable'
+import { headline } from './headline'
+import { ServerCard } from './ServerCard'
+
+export function OverviewPage() {
+  const { t } = useTranslation()
+  const servers = useServers()
+  const containers = useContainers()
+  const loaded = servers.data && containers.data
+  const failed = servers.isError || containers.isError
+
+  const { key, values } = loaded
+    ? headline(servers.data, containers.data)
+    : { key: 'overview.title', values: {} }
+  // "All fine" is about now: old data cannot say it.
+  const title =
+    failed && key === 'overview.headline.ok' ? t('overview.headline.outdated') : t(key, values)
+  usePageTitle(title)
+
+  if (!loaded) {
+    return (
+      <div className="page">
+        <h1>{title}</h1>
+        {failed && <ErrorMessage error={servers.error ?? containers.error} />}
+      </div>
+    )
+  }
+  const reachable = servers.data.filter((server) => server.status === 'OK').length
+  return (
+    <div className="page">
+      <div className="title-with-action">
+        <div className="title">
+          <h1 aria-live="polite">{title}</h1>
+          <LastUpdate queries={[servers, containers]}>
+            {servers.data.length > 0
+              ? t('overview.reachable', { count: reachable, total: servers.data.length })
+              : t('overview.invitation')}
+          </LastUpdate>
+        </div>
+        <Link to="/servers/new" className="button button-primary">
+          {t('overview.addServer')}
+        </Link>
+      </div>
+      {servers.data.length > 0 && (
+        <>
+          <div className="cards">
+            {servers.data.map((server) => (
+              <ServerCard
+                key={server.id}
+                server={server}
+                hasProblem={containers.data.some((c) => c.problem && c.serverId === server.id)}
+              />
+            ))}
+          </div>
+          <ContainerTable containers={containers.data} servers={servers.data} showServer />
+        </>
+      )}
+    </div>
+  )
+}

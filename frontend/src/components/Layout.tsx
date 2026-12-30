@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigationType } from 'react-router'
 import { api } from '../api/client'
 import type { Language } from '../i18n'
 import { Button } from './Button'
@@ -18,6 +18,11 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
   const { pathname, key } = useLocation()
   // The first page of a visit has the key "default", and starts from the top like any other site.
   const main = useFocusOnChange<HTMLElement>(pathname, key !== 'default')
+  // Going back or forward, the browser itself returns to where the page was.
+  const isNewPage = useNavigationType() !== 'POP'
+  useEffect(() => {
+    if (isNewPage) window.scrollTo(0, 0)
+  }, [pathname, isNewPage])
 
   const other: Language = i18n.language === 'it' ? 'en' : 'it'
   const changeLanguage = useMutation({

@@ -13,6 +13,12 @@ const ICONS = {
       <path d="M8 5.2v4.6M8 12.3v.2" />
     </>
   ),
+  warning: (
+    <>
+      <rect width="16" height="16" rx="4" fill="#9a5b00" />
+      <path d="M8 4v5M8 12v.2" />
+    </>
+  ),
   neutral: (
     <>
       <circle cx="8" cy="8" r="8" fill="#5b616b" />

@@ -8,12 +8,13 @@ it('says the state with a text and a different icon for each tone', async () => 
     <>
       <StatusLabel tone="ok">Reachable</StatusLabel>
       <StatusLabel tone="problem">Not answering</StatusLabel>
+      <StatusLabel tone="warning">Old</StatusLabel>
       <StatusLabel tone="neutral">Unknown</StatusLabel>
     </>,
   )
 
-  expect(container.textContent).toBe('ReachableNot answeringUnknown')
+  expect(container.textContent).toBe('ReachableNot answeringOldUnknown')
   const shapes = [...container.querySelectorAll('svg')].map((svg) => svg.innerHTML)
-  expect(new Set(shapes).size).toBe(3)
+  expect(new Set(shapes).size).toBe(4)
   await expectAccessible(container)
 })

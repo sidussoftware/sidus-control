@@ -5,11 +5,11 @@ import { api } from '../../api/client'
 import type { Me } from '../../api/types'
 
 /**
- * The account, asked again at each change of page: the pages refresh their data in background,
+ * The account, asked again at each change of address: the pages refresh their data in background,
  * so this is what tells the server that someone is here and keeps the session alive.
  */
 export function useActivityPing() {
-  const { pathname } = useLocation()
+  const { key } = useLocation()
   const me = useQuery({
     queryKey: ['me'],
     queryFn: () => api<Me>('/auth/me'),
@@ -18,6 +18,6 @@ export function useActivityPing() {
   const { refetch } = me
   useEffect(() => {
     void refetch() // joins the first request if it is still running
-  }, [pathname, refetch])
+  }, [key, refetch])
   return me
 }

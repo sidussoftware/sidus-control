@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import type { Container, MetricHistory, MetricPoint, Server } from './api/types'
 import App from './App'
 import i18n, { type Language } from './i18n'
 
@@ -17,8 +18,11 @@ interface SentRequest {
   body: unknown
 }
 
+window.scrollTo = () => {} // jsdom has none
+
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -76,3 +80,76 @@ export async function expectAccessible(container: Element) {
   const results = await axe(container, { rules: { 'color-contrast': { enabled: false } } })
   expect(results.violations).toEqual([])
 }
+
+const GB = 1024 ** 3
+
+/** A server that is well, read a moment ago. */
+export function aServer(changes: Partial<Server> = {}): Server {
+  return {
+    id: 's1',
+    name: 'apps-01',
+    status: 'OK',
+    statusSince: ago(21 * 24 * 60),
+    lastContactAt: ago(0),
+    lastError: null,
+    dockerError: null,
+    scriptOutdated: false,
+    role: 'APPS',
+    docker: 'ROOT',
+    appsDir: '/srv/apps',
+    cores: 2,
+    uptimeSeconds: 21 * 24 * 3600,
+    current: {
+      cpuPercent: 9.2,
+      memoryUsed: 2.2 * GB,
+      memoryTotal: 3.8 * GB,
+      diskUsed: 12 * GB,
+      diskTotal: 38 * GB,
+      rxBytesPerSecond: 225_000,
+      txBytesPerSecond: 525_000,
+    },
+    containersTotal: 1,
+    containersOk: 1,
+    ...changes,
+  }
+}
+
+/** A container that runs well. */
+export function aContainer(changes: Partial<Container> = {}): Container {
+  return {
+    id: 'c1',
+    serverId: 's1',
+    serverName: 'apps-01',
+    app: 'kutt',
+    container: 'app',
+    image: 'kutt/kutt:v3.2.6',
+    version: 'v3.2.6',
+    status: 'OK',
+    problem: false,
+    statusSince: ago(3 * 24 * 60),
+    startedAt: ago(21 * 24 * 60),
+    cpuPercent: 0.4,
+    memoryBytes: 138 * 1024 ** 2,
+    ...changes,
+  }
+}
+
+/** One point a minute up to now. A value is the average, and the maximum is twice that. */
+export function aHistory(values: (number | null)[]): MetricHistory {
+  const point = (value: number | null, i: number): MetricPoint => {
+    const max = value === null ? null : value * 2
+    return {
+      at: ago(values.length - 1 - i),
+      ...{ cpuAvg: value, cpuMax: max, memoryAvg: value, memoryMax: max },
+      ...{ diskAvg: value, diskMax: max, rxAvg: value, rxMax: max, txAvg: value, txMax: max },
+    }
+  }
+  return { points: values.map(point) }
+}
+
+export function ago(minutes: number) {
+  return new Date(Date.now() - minutes * 60_000).toISOString()
+}
+
+/** The texts of the page with normal spaces, as they are read. */
+export const text = (element: Element | null) => element!.textContent!.replaceAll('\u00a0', ' ')
