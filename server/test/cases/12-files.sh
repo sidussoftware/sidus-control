@@ -5,6 +5,7 @@ useradd --create-home deploy
 
 owner_and_mode() { stat -c '%U:%G %a' "$1"; }
 as_sidus() { runuser -u sidus -- "$@"; }
+NO_DOCKER='{"containers":[],"containersError":"DOCKER_UNREACHABLE"}'
 
 assert_eq 0 "$(status_of install_with "$OK")"
 assert_eq "Host fingerprint: $(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2)" "$(tail -n1 "$OUTPUT")"
@@ -34,14 +35,14 @@ assert_eq "L" "$(passwd -S sidus | cut -d' ' -f2)"
 assert_eq "/usr/local/bin/sidus-gate" "$(getent passwd sidus | cut -d: -f7)"
 
 # The gate: exactly "status" and nothing else
-assert_eq '{"scriptVersion":1}' "$(SSH_ORIGINAL_COMMAND=status as_sidus /usr/local/bin/sidus-gate)"
+assert_valid "$(status)"
 for command in "" "status " " status" "STATUS" "status; id" "status \$(id)" "bash" $'status\nid'; do
   assert_eq 64 "$(SSH_ORIGINAL_COMMAND=$command status_of as_sidus /usr/local/bin/sidus-gate)"
 done
 assert_eq 64 "$(status_of as_sidus env -u SSH_ORIGINAL_COMMAND /usr/local/bin/sidus-gate)"
 
 # sudo: only sidus-containers, without arguments, as root
-assert_eq "[]" "$(as_sidus sudo -n /usr/local/bin/sidus-containers)"
+assert_eq "$NO_DOCKER" "$(as_sidus sudo -n /usr/local/bin/sidus-containers)"
 assert_eq 1 "$(status_of as_sidus sudo -n /usr/local/bin/sidus-containers x)" # 1 is sudo; the script itself says 64
 assert_fails as_sidus sudo -n -u deploy /usr/local/bin/sidus-containers
 assert_fails as_sidus sudo -n id
@@ -55,7 +56,7 @@ assert_eq "restrict,command=\"/usr/local/bin/sidus-gate\" ssh-ed25519 $KEY sidus
 assert_eq 0 "$(status_of install_with "sidus1 key=$KEY role=apps docker=rootless docker-user=deploy apps-dir=/srv/more/apps")"
 assert_eq "root:root 755" "$(owner_and_mode /srv/more)"
 assert_eq "deploy:deploy 755" "$(owner_and_mode /srv/more/apps)"
-assert_eq "[]" "$(as_sidus sudo -n -u deploy /usr/local/bin/sidus-containers)"
+assert_eq "$NO_DOCKER" "$(as_sidus sudo -n -u deploy /usr/local/bin/sidus-containers)"
 assert_fails as_sidus sudo -n /usr/local/bin/sidus-containers
 assert_eq 0 "$(status_of install_with "sidus1 key=$KEY role=apps docker=rootless docker-user=deploy apps-dir=/home/deploy/new/apps/")"
 assert_eq "deploy:deploy 755" "$(owner_and_mode /home/deploy/new)"

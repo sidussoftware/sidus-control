@@ -32,7 +32,7 @@ nothing_escapes() {
     ssh -i /tmp/panel-key -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
     -o SendEnv='BASH_* ENV SHELLOPTS PS4 PATH LC_ALL' "$@" sidus@127.0.0.1 status </dev/null 2>&1)
   assert_fails test -e /tmp/escaped
-  assert_eq '{"scriptVersion":1}' "$sent"
+  assert_valid "$sent" # the answer and nothing else
 }
 
 # install_on <admin's line…>: other keeps the same rules, and the panel gets in

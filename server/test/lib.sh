@@ -115,3 +115,47 @@ exit_as_sidus() {
 effective_rules() {
   sshd -T -C "user=$1,host=x,addr=127.0.0.1,laddr=127.0.0.1,lport=22" | sort
 }
+
+# ---------- status (cases 30 to 32) ----------
+
+# status: what the panel gets, without the SSH connection
+status() {
+  SSH_ORIGINAL_COMMAND=status runuser -u sidus -- /usr/local/bin/sidus-gate
+}
+
+# assert_valid <answer of status>
+assert_valid() {
+  jq -e --slurpfile schema /server/status.schema.json -f /server/test/validate.jq <<<"$1" >/dev/null ||
+    fail "not valid for status.schema.json: $1"
+}
+
+# assert_json <jq filter> <answer of status>: the filter must be true
+assert_json() {
+  jq -e "$1" <<<"$2" >/dev/null || fail "not true: $1, for $2"
+}
+
+# fake_docker [mode…]: replaces the fake Docker with one in these modes, on $SOCKET
+SOCKET=/var/run/docker.sock
+fake_docker() {
+  pkill -f fake-docker.py && sleep 0.2
+  rm -f "$SOCKET"
+  python3 /server/test/fake-docker.py "$SOCKET" "$@" >/dev/null 2>&1 &
+  for _ in {1..50}; do
+    if [[ -S $SOCKET ]]; then break; fi
+    sleep 0.1
+  done
+  [[ -S $SOCKET ]] || fail "the fake Docker does not start"
+  chmod 666 "$SOCKET"
+}
+
+# assert_unreachable <answer of status>: no containers, the reason, and the measures of the server
+assert_unreachable() {
+  assert_valid "$1"
+  assert_json '.containers == [] and .containersError == "DOCKER_UNREACHABLE" and .memory.totalBytes > 0' "$1"
+}
+
+# assert_nothing_left: no process and no temporary file of sidus-containers
+assert_nothing_left() {
+  assert_fails pgrep -f 'sidus-containers|curl|read_container|collect'
+  assert_eq "" "$(find /tmp -maxdepth 1 -name 'tmp.*')"
+}

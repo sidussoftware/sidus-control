@@ -63,7 +63,66 @@ if [[ ${SSH_ORIGINAL_COMMAND-} != status ]]; then
   exit 64
 fi
 
-echo '{"scriptVersion":1}'
+# Written by the installer and owned by root. Only the known keys are read, and nothing in it is executed.
+declare -A config=()
+while IFS='=' read -r name value; do
+  case $name in SCRIPT_VERSION | ROLE | DOCKER | DOCKER_USER | APPS_DIR) config[$name]=$value ;; esac
+done </etc/sidus/config
+
+# The containers first: they can take seconds, and the clock and counters of the host are read after them
+containers='{"containers":[],"containersError":null}'
+if [[ ${config[DOCKER]} != none ]]; then
+  run_as=()
+  if [[ ${config[DOCKER]} == rootless ]]; then run_as=(-u "${config[DOCKER_USER]}"); fi
+  # sidus-containers stops itself after 12 s; this is for a sudo that hangs
+  containers=$(timeout -k 1 14 sudo -n "${run_as[@]}" /usr/local/bin/sidus-containers) ||
+    containers='{"containers":[],"containersError":"DOCKER_UNREACHABLE"}'
+fi
+
+# The panel divides the difference of the CPU counters by that of the uptime, so these two are read together
+read -r uptime _ </proc/uptime
+read -r _ user nice system idle iowait irq softirq steal _ </proc/stat
+
+read -r memory_total memory_available < <(awk '/^MemTotal:/ {t = $2} /^MemAvailable:/ {a = $2}
+  END {printf "%.0f %.0f\n", t * 1024, a * 1024}' /proc/meminfo)
+read -r disk_total disk_used < <(df -B1 --output=size,used / | tail -n 1)
+
+# The physical interfaces; where there is none, as in some virtual machines, the one of the default route
+interfaces=()
+for path in /sys/class/net/*; do
+  if [[ -e $path/device ]]; then interfaces+=("${path##*/}"); fi
+done
+if ((${#interfaces[@]} == 0)); then
+  route=$(awk '$2 == "00000000" && $8 == "00000000" {print $7, $1}' /proc/net/route | sort -n | awk 'NR == 1 {print $2}')
+  if [[ -z $route ]]; then # IPv6 only
+    route=$(awk '$1 ~ /^0+$/ && $2 == "00" && $10 != "lo" {print $10; exit}' /proc/net/ipv6_route 2>/dev/null) || route=''
+  fi
+  if [[ -n $route ]]; then interfaces=("$route"); fi
+fi
+rx=0 tx=0
+for name in "${interfaces[@]}"; do
+  read -r bytes <"/sys/class/net/$name/statistics/rx_bytes"
+  rx=$((rx + bytes))
+  read -r bytes <"/sys/class/net/$name/statistics/tx_bytes"
+  tx=$((tx + bytes))
+done
+
+# The containers go to jq on its input, not on its command line, which other users can see
+printf '%s\n' "$containers" | jq -c \
+  --argjson scriptVersion "${config[SCRIPT_VERSION]}" --arg role "${config[ROLE]}" --arg docker "${config[DOCKER]}" \
+  --arg appsDir "${config[APPS_DIR]}" --arg hostname "$(</proc/sys/kernel/hostname)" \
+  --arg bootId "$(</proc/sys/kernel/random/boot_id)" --argjson cores "$(nproc)" --argjson uptimeSeconds "$uptime" \
+  --argjson totalTicks "$((user + nice + system + idle + iowait + irq + softirq + steal))" \
+  --argjson idleTicks "$((idle + iowait))" --argjson memoryTotal "$memory_total" \
+  --argjson memoryAvailable "$memory_available" --argjson diskTotal "$disk_total" --argjson diskUsed "$disk_used" \
+  --argjson rxBytes "$rx" --argjson txBytes "$tx" \
+  '{$scriptVersion, $role, $docker, appsDir: (if $role == "apps" then $appsDir else null end),
+    $hostname, $bootId, $cores, $uptimeSeconds,
+    cpu: {$totalTicks, $idleTicks},
+    memory: {totalBytes: $memoryTotal, availableBytes: $memoryAvailable},
+    disk: {totalBytes: $diskTotal, usedBytes: $diskUsed},
+    network: {$rxBytes, $txBytes},
+    containers, containersError}'
 GATE
 }
 
@@ -71,14 +130,90 @@ containers_script() {
   cat <<'CONTAINERS'
 #!/bin/bash
 # Installed by sidus-setup. Lists the containers; runs as the Docker user, through sudo. Accepts no arguments.
+# What Docker knows about a container includes its passwords: only the fields chosen below leave this program.
 set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+umask 077
 
 if (($# > 0)); then
   echo 'sidus-containers: no arguments are accepted' >&2
   exit 64
 fi
 
-echo '[]'
+socket=/var/run/docker.sock
+if ((EUID != 0)); then socket=/run/user/$EUID/docker.sock; fi
+
+# docker_get <path>: the answer of the Docker API, then its HTTP status
+docker_get() {
+  curl -q -s --max-time 5 --unix-socket "$socket" -w ' %{http_code}\n' "http://docker/$1" # -q: no .curlrc
+}
+
+# read_container <id> <whether it runs>
+read_container() {
+  {
+    docker_get "containers/$1/json"
+    if [[ $2 == true ]]; then
+      # Nothing comes out if the container has stopped in the meantime
+      docker_get "containers/$1/stats?stream=false&one-shot=true" | jq -nc 'input | .memory_stats as $memory | if $memory.usage == null then empty else {
+          cpuNanos: .cpu_stats.cpu_usage.total_usage,
+          memoryBytes: ([$memory.usage - ($memory.stats.total_inactive_file // $memory.stats.inactive_file // 0), 0] | max)
+        } end' || true
+    fi
+  } | jq -nc '[inputs] as [$details, $code, $stats]
+      | if $code == 404 then empty # removed after the list
+        elif $code != 200 then error("no details")
+        else $details
+          | (.Config.Labels // {}) as $labels
+          | (.State.Status == "running") as $running
+          | {
+              id: .Id,
+              name: (.Name | ltrimstr("/")),
+              project: $labels["com.docker.compose.project"],
+              service: $labels["com.docker.compose.service"],
+              image: .Config.Image,
+              state: .State.Status,
+              health: (.State.Health.Status | if . == "none" or . == "" then null else . end),
+              exitCode: .State.ExitCode,
+              restartPolicy: (.HostConfig.RestartPolicy.Name | if . == null or . == "" then "no" else . end),
+              restartCount: .RestartCount,
+              startedAt: (.State.StartedAt | if . == null or startswith("0001-01-01") then null else . end),
+              cpuNanos: (if $running then $stats.cpuNanos else null end),
+              memoryBytes: (if $running then $stats.memoryBytes else null end)
+            }
+          # An object or a list in place of a value could carry anything with it
+          | if all(.[]; type != "object" and type != "array") then . else error("bad type") end
+        end'
+}
+
+# All containers at once, so that their counters are read close to those of the host
+collect() {
+  local list id running pid failed='' pids=()
+  list=$(docker_get 'containers/json?all=1' | jq -nr 'input as $list | input as $code
+      | if $code != 200 then error("no list") else $list[] end
+      | if (.Id | length) == 64 and (.Id | test("^[0-9a-f]+$")) then "\(.Id) \(.State == "running")" else error("bad id") end')
+  while read -r id running; do
+    if [[ -z $id ]]; then continue; fi
+    read_container "$id" "$running" >"$folder/$id" &
+    pids+=($!)
+  done <<<"$list"
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=yes
+  done
+  [[ -z $failed ]] # never a list with holes, which would look complete
+  cat /dev/null "$folder"/* | jq -cs '{containers: ., containersError: null}'
+}
+
+folder=$(mktemp -d) # only the chosen fields are written there
+trap 'rm -rf "$folder"' EXIT
+export socket folder
+export -f docker_get read_container collect
+
+# 12 s in all; timeout also stops whatever is still running. The errors are dropped: they could quote Docker.
+if result=$(timeout -k 1 12 bash -euo pipefail -c collect 2>/dev/null); then
+  printf '%s\n' "$result"
+else
+  echo '{"containers":[],"containersError":"DOCKER_UNREACHABLE"}'
+fi
 CONTAINERS
 }
 
