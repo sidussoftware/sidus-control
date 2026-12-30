@@ -7,11 +7,13 @@ import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Field } from '../../components/Field'
 import { useFocusFirstError } from '../../components/focus'
+import { usePageTitle } from '../../components/usePageTitle'
 import { readCode } from './readCode'
 import { useSetupStatus } from './useSetupStatus'
 
 export function LoginPage() {
   const { t } = useTranslation()
+  usePageTitle(t('login.title'))
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const setup = useSetupStatus()
@@ -40,19 +42,17 @@ export function LoginPage() {
     if (username && password && code) logIn.mutate({ username, password, code })
   }
 
-  if (setup.isPending) return null
+  // Not isPending: that is true again when a failed call is repeated, and the form would go away.
+  if (!setup.isFetched) return null
   if (setup.data?.required) return <Navigate to="/setup" replace />
   return (
     <div className="page page-login">
-      <title>{`${t('login.title')} · Sidus Control`}</title>
       <h1>{t('login.title')}</h1>
       <form ref={form} noValidate onSubmit={submit}>
         <Field
           name="username"
           label={t('account.username')}
           autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
           error={errors.username}
         />
         <Field
@@ -81,10 +81,10 @@ export function LoginPage() {
   )
 }
 
-/** Where to go after the login: anyone can write the address, so only to a page of the panel. */
+/** Where to go after the login: anyone can write the address, so only to a page behind the login. */
 function internalPath(next: string | null) {
   if (!next?.startsWith('/')) return '/'
   // As the browser reads it: "/\evil.example" becomes "//evil.example", which is another site.
   const { pathname, search } = new URL(window.location.origin + next)
-  return pathname.startsWith('//') ? '/' : pathname + search
+  return /^\/(\/|(login|setup)\/*$)/i.test(pathname) ? '/' : pathname + search
 }

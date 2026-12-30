@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import type { Language } from '../i18n'
 import { Button } from './Button'
 import { ErrorMessage } from './ErrorMessage'
-import { useFocusOnChange } from './focus'
+import { ANNOUNCEMENT_ID, useFocusOnChange } from './focus'
 
 /**
  * The frame of every page.
@@ -51,6 +51,7 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
       <main ref={main} tabIndex={-1}>
         {error && <ErrorMessage error={error} />}
         {children}
+        <div id={ANNOUNCEMENT_ID} className="visually-hidden" aria-live="assertive" />
       </main>
     </>
   )

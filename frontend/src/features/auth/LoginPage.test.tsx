@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
-import { expectAccessible, mockApi, renderApp } from '../../testing'
+import { expect, it, vi } from 'vitest'
+import { announced, expectAccessible, mockApi, renderApp } from '../../testing'
 
 const ready = {
   'GET /auth/setup': { body: { required: false } },
@@ -43,7 +43,9 @@ it.each([
   '/\\evil.example',
   '/\t/evil.example',
   '/.//evil.example',
-])('does not leave the panel for next=%j', async (next) => {
+  '/login',
+  '/setup',
+])('goes to the overview for next=%j', async (next) => {
   mockApi({ ...ready, 'POST /auth/login': { status: 204 } })
   await renderApp(`/login?next=${encodeURIComponent(next)}`)
 
@@ -81,6 +83,7 @@ it('sends nothing until every field is filled in, and goes to the first wrong on
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
   expect(document.activeElement).toBe(screen.getByLabelText('Password'))
+  expect(announced()).toBe('') // the focus says it
   expect(container.querySelectorAll('[aria-invalid]')).toHaveLength(2)
   expect(requests).toHaveLength(1)
   await expectAccessible(container)
@@ -110,4 +113,63 @@ it('goes to the first access when there is no account', async () => {
 
   await screen.findByRole('heading', { name: 'First access' })
   expect(window.location.pathname).toBe('/setup')
+})
+
+it('announces an error in the field that has the focus already, each time', async () => {
+  mockApi(ready)
+  await renderApp('/login')
+  await userEvent.type(await screen.findByLabelText('Username'), 'ana')
+  await userEvent.type(screen.getByLabelText('Password'), 'my password')
+  const code = screen.getByLabelText('6-digit code')
+  await userEvent.type(code, '12345{Enter}')
+
+  expect(document.activeElement).toBe(code)
+  expect(announced()).toBe('Enter the 6 digits the app shows.')
+  const first = document.querySelector('[aria-live]')!.firstChild
+
+  await userEvent.keyboard('{Enter}')
+  expect(announced()).toBe('Enter the 6 digits the app shows.')
+  expect(document.querySelector('[aria-live]')!.firstChild).not.toBe(first)
+
+  await userEvent.clear(screen.getByLabelText('Username'))
+  await userEvent.type(code, '{Enter}')
+  expect(document.activeElement).toBe(screen.getByLabelText('Username'))
+  expect(announced()).toBe('')
+})
+
+it('fails at once without a network, and does not send the login later', async () => {
+  const requests = mockApi({ 'GET /auth/setup': ready['GET /auth/setup'] })
+  await renderApp('/login')
+  await screen.findByRole('heading', { name: 'Log in' })
+  act(() => void window.dispatchEvent(new Event('offline')))
+
+  try {
+    await logIn()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^The panel is not answering/)
+  } finally {
+    act(() => void window.dispatchEvent(new Event('online')))
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  expect(requests.filter((r) => r.path === '/auth/login')).toHaveLength(1)
+})
+
+it('keeps what was typed when it asks again whether there is an account', async () => {
+  const requests = mockApi({
+    'GET /auth/setup': [{ status: 500, body: {} }, { body: { required: false } }],
+  })
+  await renderApp('/login')
+  const username = await screen.findByLabelText('Username')
+  await userEvent.type(username, 'ana')
+
+  const answer = fetch
+  vi.stubGlobal('fetch', async (...call: Parameters<typeof fetch>) => {
+    await new Promise((resolve) => setTimeout(resolve, 50)) // enough to see the page without it
+    return answer(...call)
+  })
+  act(() => void window.dispatchEvent(new Event('visibilitychange'))) // back from the other app
+
+  await waitFor(() => expect(requests).toHaveLength(2))
+  expect(screen.getByLabelText('Username')).toBe(username)
+  expect((username as HTMLInputElement).value).toBe('ana')
 })

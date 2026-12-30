@@ -34,3 +34,21 @@ it('shows and hides a password', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
   expect(input.type).toBe('password')
 })
+
+it('leaves what is typed as it is, and hides the password again on submit', async () => {
+  render(
+    <form onSubmit={(event) => event.preventDefault()}>
+      <Field label="Password" type="password" />
+    </form>,
+  )
+  const input = screen.getByLabelText('Password') as HTMLInputElement
+  expect(input.getAttribute('spellcheck')).toBe('false')
+  expect(input.getAttribute('autocapitalize')).toBe('none')
+  expect(input.getAttribute('autocorrect')).toBe('off')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+  await userEvent.type(input, 'secret{Enter}')
+
+  expect(input.type).toBe('password')
+  expect(input.value).toBe('secret')
+})

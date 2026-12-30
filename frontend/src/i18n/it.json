@@ -1,6 +1,7 @@
 {
   "layout": {
-    "logOut": "Esci"
+    "logOut": "Esci",
+    "unavailable": "Pannello non disponibile"
   },
   "field": {
     "show": "Mostra",
@@ -44,7 +45,7 @@
     "UNKNOWN": "Qualcosa è andato storto. Riprova tra poco.",
     "NETWORK": "Il pannello non risponde. Controlla la connessione e riprova.",
     "BAD_REQUEST": "Alcuni dati non vanno bene. Controllali e riprova.",
-    "UNAUTHORIZED": "La sessione è finita. Accedi di nuovo.",
+    "UNAUTHORIZED": "La sessione è scaduta. Accedi di nuovo.",
     "FORBIDDEN": "Il pannello ha rifiutato la richiesta. Ricarica la pagina e riprova.",
     "NOT_FOUND": "Non trovato. Forse nel frattempo è stato tolto.",
     "INTERNAL_SERVER_ERROR": "Il pannello ha avuto un problema. Riprova; se succede ancora, guarda il suo log.",

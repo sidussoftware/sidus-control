@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 
@@ -9,14 +9,25 @@ interface Props extends ComponentProps<'input'> {
   error?: string
 }
 
-/** An input with its label, hint and error. A password can be shown. */
+/**
+ * An input with its label, hint and error. What is typed here is a name, an address or a code, so
+ * the browser must not correct it. A password can be shown, until the form is sent.
+ */
 export function Field({ label, hint, error, type = 'text', ...input }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const [shown, setShown] = useState(false)
+  const element = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!shown) return
+    const form = element.current?.closest('form')
+    const hide = () => setShown(false)
+    form?.addEventListener('submit', hide)
+    return () => form?.removeEventListener('submit', hide)
+  }, [shown])
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ')
   return (
-    <div className="field">
+    <div ref={element} className="field">
       <label htmlFor={id}>{label}</label>
       <div className="field-input">
         <input
@@ -24,6 +35,9 @@ export function Field({ label, hint, error, type = 'text', ...input }: Props) {
           type={shown ? 'text' : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           {...input}
         />
         {type === 'password' && (

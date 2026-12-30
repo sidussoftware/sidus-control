@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
-import { expectAccessible, mockApi, renderApp } from '../../testing'
+import { announced, expectAccessible, mockApi, renderApp } from '../../testing'
 
 const SECRET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const base = {
@@ -34,7 +34,7 @@ it('first access: code → username and password → QR and typed secret → 6 d
   await next()
 
   const second = await screen.findByRole('heading', { level: 2, name: /username and password/ })
-  expect(document.activeElement).toBe(second)
+  await waitFor(() => expect(document.activeElement).toBe(second))
   expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe('new-password')
   await userEvent.type(screen.getByLabelText('Username'), 'ana')
   await userEvent.type(screen.getByLabelText('Password'), 'long password')
@@ -154,4 +154,48 @@ it('is not there once the account exists', async () => {
   await renderApp('/setup')
 
   await screen.findByRole('heading', { name: 'Log in' })
+})
+
+it('announces a wrong setup code sent with Enter', async () => {
+  mockApi({
+    ...base,
+    'POST /auth/setup/start': { status: 403, body: { code: 'INVALID_SETUP_CODE' } },
+  })
+  await renderApp('/setup')
+  await userEvent.type(await screen.findByLabelText('Setup code'), 'wrong{Enter}')
+
+  await waitFor(() => expect(announced()).toMatch(/^This setup code is not right/))
+})
+
+it('starts from the first step after a reload', async () => {
+  mockApi(base)
+  await renderApp('/setup', 'en', { step: 3 })
+
+  await userEvent.type(await screen.findByLabelText('Setup code'), 'c0de')
+  expect(window.history.state.usr).toBeNull()
+  await next()
+
+  const second = await screen.findByRole('heading', { level: 2, name: /username and password/ })
+  await waitFor(() => expect(document.activeElement).toBe(second))
+})
+
+it('leaves the error of the last step there when going back', async () => {
+  mockApi({
+    ...base,
+    'POST /auth/setup': {
+      status: 429,
+      body: { code: 'TOO_MANY_ATTEMPTS' },
+      headers: { 'Retry-After': '540' },
+    },
+  })
+  await renderApp('/setup')
+  await fillUntilQr()
+  await userEvent.type(screen.getByLabelText('6-digit code'), '123456')
+  await finish()
+  await screen.findByRole('alert')
+
+  await back()
+
+  await screen.findByLabelText('Username')
+  expect(screen.queryByRole('alert')).toBeNull()
 })

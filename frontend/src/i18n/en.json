@@ -1,6 +1,7 @@
 {
   "layout": {
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "unavailable": "Panel unavailable"
   },
   "field": {
     "show": "Show",

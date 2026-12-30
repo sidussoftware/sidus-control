@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { api, ApiError, type FieldErrors } from '../../api/client'
@@ -9,6 +9,7 @@ import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Field } from '../../components/Field'
 import { useFocusFirstError, useFocusOnChange } from '../../components/focus'
+import { usePageTitle } from '../../components/usePageTitle'
 import { readCode } from './readCode'
 import { useSetupStatus } from './useSetupStatus'
 
@@ -21,6 +22,7 @@ const NAMES = Object.keys(STEP_OF) as Name[]
 
 export function SetupPage() {
   const { t, i18n } = useTranslation()
+  usePageTitle(t('setup.title'))
   const navigate = useNavigate()
   const { state } = useLocation()
   const setup = useSetupStatus()
@@ -28,9 +30,13 @@ export function SetupPage() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [secret, setSecret] = useState<NewSecret>()
 
-  // In the history, so that the browser's back button goes back one step. After a reload nothing
-  // is left of what was typed, and it starts again.
+  // In the history, so that the browser's back button goes back one step.
   const step: Step = secret ? (state?.step ?? 1) : 1
+  const lost = !secret && state !== null
+  useEffect(() => {
+    // After a reload nothing is left of what was typed: it starts again, in the history too.
+    if (lost) void navigate('/setup', { replace: true })
+  }, [lost, navigate])
   const heading = useFocusOnChange<HTMLHeadingElement>(step)
   const form = useFocusFirstError(errors, step)
 
@@ -81,6 +87,7 @@ export function SetupPage() {
     onError: showFailure,
   })
   const call = step === 1 ? start : finish
+  const failure = step === 2 ? null : call.error // the second step calls nothing
 
   function submit(event: SubmitEvent) {
     event.preventDefault()
@@ -101,11 +108,10 @@ export function SetupPage() {
     error: errors[name],
   })
 
-  if (setup.isPending) return null
+  if (!setup.isFetched) return null
   if (setup.data && !setup.data.required) return <Navigate to="/login" replace />
   return (
     <div className="page page-login">
-      <title>{`${t('setup.title')} · Sidus Control`}</title>
       <div className="title">
         <h1>{t('setup.title')}</h1>
         <p className="hint">{t('setup.step', { step })}</p>
@@ -120,8 +126,6 @@ export function SetupPage() {
             label={t('setup.setupCode')}
             hint={t('setup.setupCodeHint')}
             autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
           />
         )}
         {step === 2 && (
@@ -131,8 +135,6 @@ export function SetupPage() {
               label={t('account.username')}
               hint={t('setup.usernameHint')}
               autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
             />
             <Field
               {...field('password')}
@@ -165,10 +167,10 @@ export function SetupPage() {
             />
           </>
         )}
-        {call.error && !NAMES.some((name) => errors[name]) && (
+        {failure && !NAMES.some((name) => errors[name]) && (
           <div>
-            <ErrorMessage error={call.error} />
-            {call.error instanceof ApiError && call.error.code === 'ALREADY_SET_UP' && (
+            <ErrorMessage error={failure} />
+            {failure instanceof ApiError && failure.code === 'ALREADY_SET_UP' && (
               <a href="/login">{t('login.title')}</a>
             )}
           </div>

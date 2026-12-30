@@ -61,11 +61,15 @@ export function mockPageLoads() {
   return replace
 }
 
-export async function renderApp(path: string, language: Language = 'en') {
+/** @param state what the router left in the history, as after a reload */
+export async function renderApp(path: string, language: Language = 'en', state: unknown = null) {
   await i18n.changeLanguage(language)
-  window.history.replaceState(null, '', path)
+  window.history.replaceState(state && { usr: state, key: 'reloaded', idx: 0 }, '', path)
   return render(<App />)
 }
+
+/** What a screen reader is told on top of the focused element. */
+export const announced = () => document.querySelector('[aria-live]')!.textContent
 
 export async function expectAccessible(container: Element) {
   // jsdom cannot compute colours, so contrast is not checkable here.

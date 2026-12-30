@@ -54,9 +54,12 @@ it('shows nothing but goes to the login without a session', async () => {
 
 it('says so when the panel does not answer', async () => {
   mockApi({})
-  await renderApp('/')
+  const { container } = await renderApp('/')
 
   expect((await screen.findByRole('alert')).textContent).toMatch(/^The panel is not answering/)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Panel unavailable')
+  expect(document.title).toBe('Panel unavailable · Sidus Control')
+  await expectAccessible(container)
 })
 
 it('says so when the logout fails', async () => {
