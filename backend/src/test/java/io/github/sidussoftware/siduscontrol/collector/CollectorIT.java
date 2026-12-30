@@ -807,12 +807,15 @@ class CollectorIT extends IntegrationTest {
         .allMatch(line -> line.contains("It failed: details from ssh"));
   }
 
+  // The limit on what a browser sends is not for what a server answers.
   @Test
-  void aThousandContainersAreStored() throws Exception {
+  void anAnswerOfAlmost1MbWithAThousandContainersIsStored() throws Exception {
     var web = server("web");
     for (int i = 0; i < 1000; i++) {
       web.container("c" + i);
     }
+    web.status.put("newer", "x".repeat(1024 * 1024 - 10 - web.answer().length() - 10));
+    assertThat(web.answer()).hasSizeGreaterThan(1024 * 1024 - 100);
     round();
     assertThat(web.view().get("containersTotal").asInt()).isEqualTo(1000);
     web.status.putArray("containers");

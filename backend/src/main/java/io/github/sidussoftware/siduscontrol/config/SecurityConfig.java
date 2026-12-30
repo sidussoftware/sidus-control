@@ -1,9 +1,12 @@
 package io.github.sidussoftware.siduscontrol.config;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.http.converter.autoconfigure.ServerHttpMessageConvertersCustomizer;
+import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.yaml.JacksonYamlHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -46,6 +49,20 @@ class SecurityConfig {
         .logout(AbstractHttpConfigurer::disable)
         .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'")))
         .build();
+  }
+
+  /** The API docs bring a parser of YAML, which ignores the limit of application.yml. */
+  @Bean
+  ServerHttpMessageConvertersCustomizer noYamlBodies() {
+    return converters ->
+        converters.configureMessageConvertersList(
+            list -> list.removeIf(JacksonYamlHttpMessageConverter.class::isInstance));
+  }
+
+  /** Nothing uses forms here: refused like any other type, not read and then a server error. */
+  @Bean
+  TomcatConnectorCustomizer noForms() {
+    return connector -> connector.setParseBodyMethods("");
   }
 
   @Bean

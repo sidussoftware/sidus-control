@@ -1,8 +1,12 @@
 package io.github.sidussoftware.siduscontrol.account;
 
+import static java.nio.charset.StandardCharsets.UTF_16;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,14 +28,26 @@ class RealServerIT extends AccountTestBase {
 
   private HttpResponse<String> login(String password, String forwardedFor)
       throws IOException, InterruptedException {
-    var body = "{\"username\":\"ana\",\"password\":\"%s\",\"code\":\"%s\"}";
+    var body = HttpRequest.BodyPublishers.ofString(body(password));
+    return login(forwardedFor, "application/json", body);
+  }
+
+  private String body(String password) {
+    return "{\"username\":\"ana\",\"password\":\"%s\",\"code\":\"%s\"}"
+        .formatted(password, freshCode());
+  }
+
+  private HttpResponse<String> login(
+      String forwardedFor, String contentType, HttpRequest.BodyPublisher body)
+      throws IOException, InterruptedException {
     var request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/auth/login"))
-            .header("Content-Type", "application/json")
+            .version(HttpClient.Version.HTTP_1_1)
+            .header("Content-Type", contentType)
             .header("Cookie", "XSRF-TOKEN=token")
             .header("X-XSRF-TOKEN", "token")
             .header("X-Forwarded-For", forwardedFor)
-            .POST(HttpRequest.BodyPublishers.ofString(body.formatted(password, freshCode())))
+            .POST(body)
             .build();
     try (var client = HttpClient.newHttpClient()) {
       return client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -71,5 +87,63 @@ class RealServerIT extends AccountTestBase {
     var ip = "SELECT coalesce(ip, 'none') FROM activities WHERE type = 'LOGIN_FAILED'";
     assertThat(db.sql(ip).query(String.class).single())
         .isEqualTo(recorded == null ? "none" : recorded);
+  }
+
+  // Whoever is on the internet can send one: without a limit a few of them fill the memory.
+  @ParameterizedTest
+  @CsvSource({
+    "application/json, false, 400, BAD_REQUEST",
+    "application/json, true, 400, BAD_REQUEST",
+    "application/json;charset=UTF-16, true, 400, BAD_REQUEST",
+    "application/yaml, false, 415, UNSUPPORTED_MEDIA_TYPE",
+  })
+  void aHugeBodyIsRefused(
+      String type, boolean chunked, int status, String code, CapturedOutput output)
+      throws Exception {
+    createAccount(output);
+    String body = body(PASSWORD).replace("{", "{\"more\":\"" + "x".repeat(65536) + "\",");
+    byte[] huge = body.getBytes(type.endsWith("UTF-16") ? UTF_16 : UTF_8);
+    int before = output.length();
+
+    var response =
+        login(
+            newAddress(),
+            type,
+            chunked
+                ? HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(huge))
+                : HttpRequest.BodyPublishers.ofByteArray(huge));
+
+    assertThat(response.statusCode()).isEqualTo(status);
+    assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+    assertThat(response.body()).contains("\"code\":\"" + code + "\"").doesNotContain("65536");
+    assertThat(output.toString().substring(before)).doesNotContain("WARN", "ERROR");
+  }
+
+  @Test
+  void aHugeFormIsRefusedWithoutReadingIt(CapturedOutput output) throws Exception {
+    int before = output.length();
+    try (var socket = new Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(10_000);
+      socket
+          .getOutputStream()
+          .write(
+              """
+              POST /api/v1/auth/login HTTP/1.1
+              Host: localhost
+              Connection: close
+              Cookie: XSRF-TOKEN=token
+              X-XSRF-TOKEN: token
+              Content-Type: application/x-www-form-urlencoded
+              Content-Length: 99000000
+
+              """
+                  .replace("\n", "\r\n")
+                  .getBytes(UTF_8));
+      socket.shutdownOutput();
+      assertThat(new String(socket.getInputStream().readAllBytes(), UTF_8))
+          .startsWith("HTTP/1.1 415")
+          .contains("\"code\":\"UNSUPPORTED_MEDIA_TYPE\"");
+    }
+    assertThat(output.toString().substring(before)).doesNotContain("WARN", "ERROR");
   }
 }

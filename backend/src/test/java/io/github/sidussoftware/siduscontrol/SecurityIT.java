@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.session.Session;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
+import org.springframework.web.filter.FormContentFilter;
 
 class SecurityIT extends IntegrationTest {
 
@@ -110,6 +111,12 @@ class SecurityIT extends IntegrationTest {
   @Test
   void thereIsNoDefaultUser() {
     assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
+  }
+
+  // It reads the whole body of a PUT, before the login and without a limit.
+  @Test
+  void noFilterReadsForms() {
+    assertThat(context.getBeansOfType(FormContentFilter.class)).isEmpty();
   }
 
   @Test

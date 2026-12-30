@@ -28,7 +28,15 @@ spring:
     timeout: 13h # only removes abandoned sessions: IdleSessionFilter ends them after 12 hours
     jdbc:
       initialize-schema: never # a Flyway migration creates the tables
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 65536 # anyone can send a request body, also before the login
   mvc:
+    formcontent:
+      filter:
+        enabled: false # it reads forms, which nothing uses here, without any limit
     problemdetails:
       enabled: true
   web:
