@@ -18,8 +18,9 @@ COPY --from=frontend /src/frontend/dist src/main/resources/static
 RUN ./mvnw -B -q package -DskipTests
 
 FROM eclipse-temurin:25-jre
-# curl: used by the compose healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+# curl: used by the compose healthcheck; openssh-client: to read the servers.
+# useradd, not just a number after USER: ssh refuses to run for a user that is not in /etc/passwd.
+RUN apt-get update && apt-get install -y --no-install-recommends curl openssh-client && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 app && mkdir -p /data/ssh && chown app /data/ssh
 USER app
 WORKDIR /app

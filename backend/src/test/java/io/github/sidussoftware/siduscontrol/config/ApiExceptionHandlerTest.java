@@ -48,6 +48,11 @@ class ApiExceptionHandlerTest {
       throw new ApiException(HttpStatus.CONFLICT, "NAME_TAKEN", "Name already in use");
     }
 
+    @GetMapping("/unreachable")
+    void unreachable() {
+      throw new ApiException(HttpStatus.BAD_GATEWAY, "UNREACHABLE", "SSH does not answer there");
+    }
+
     @GetMapping("/crash")
     void crash() {
       throw new IllegalStateException("internal-secret-detail");
@@ -121,6 +126,13 @@ class ApiExceptionHandlerTest {
     expectProblem(result, 500, "INTERNAL_SERVER_ERROR");
     result.andExpect(content().string(not(containsString("internal-secret-detail"))));
     assertThat(output).containsOnlyOnce("Server error").contains("internal-secret-detail");
+  }
+
+  // It is the server that fails, not the panel.
+  @Test
+  void anApiExceptionIsNotLoggedAsAServerError(CapturedOutput output) throws Exception {
+    expectProblem(mvc.perform(get("/unreachable")), 502, "UNREACHABLE");
+    assertThat(output).doesNotContain("Server error");
   }
 
   @Test

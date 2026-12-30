@@ -42,8 +42,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @Override
   protected ResponseEntity<Object> handleExceptionInternal(
       Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-    // Every 5xx passes here. On an error dispatch the container has already logged the exception.
+    // Every 5xx passes here. On an error dispatch the container has already logged the exception,
+    // and an ApiException is not a fault of the panel (a server that does not answer).
     if (status.is5xxServerError()
+        && !(ex instanceof ApiException)
         && request.getAttribute(RequestDispatcher.ERROR_EXCEPTION, WebRequest.SCOPE_REQUEST)
             == null) {
       logger.error("Server error", ex);
