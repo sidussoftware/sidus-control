@@ -31,10 +31,14 @@ p {
   margin: 0;
 }
 
+/* Names and folders come from the servers, as long as they like. */
+body {
+  overflow-wrap: anywhere;
+}
+
 h1,
 h2 {
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -408,7 +412,6 @@ td {
   padding: 13px 16px 13px 0;
   border-bottom: 1px solid var(--light-line);
   text-align: left;
-  overflow-wrap: anywhere;
 }
 
 th {
@@ -564,6 +567,7 @@ figcaption strong {
   justify-content: space-between;
   gap: 8px;
   padding-left: 44px;
+  overflow-wrap: normal; /* or on a narrow phone "now" breaks before the dates do */
 }
 
 .tooltip {

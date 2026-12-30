@@ -85,7 +85,7 @@ export default function ServerPage() {
             <Charts
               server={data}
               points={metrics.data.points}
-              upToDate={!server.isError && !metrics.isError}
+              upToDate={!server.error && !metrics.error}
             />
           </div>
         ) : (

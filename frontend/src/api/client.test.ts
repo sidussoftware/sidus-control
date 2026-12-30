@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockApi, mockPageLoads } from '../testing'
 import { api, ApiError } from './client'
+import { serverNow } from './clock'
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=first'
@@ -119,4 +120,17 @@ it('stays where it is on 401 on the login page, or when credentials are wrong', 
   await failure('/auth/setup', { method: 'POST' })
 
   expect(replace).not.toHaveBeenCalled()
+})
+
+it("follows the server's clock, also on a failure, and keeps it when an answer has no date", async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-30T12:00:00Z') })
+  const headers = { Date: 'Wed, 30 Dec 2026 11:50:00 GMT' }
+  mockApi({ 'GET /things': [{ status: 500, headers }, { body: [] }] })
+
+  await failure('/things')
+  expect(serverNow().toISOString()).toBe('2026-12-30T11:50:00.000Z')
+
+  await api('/things')
+  vi.advanceTimersByTime(60_000)
+  expect(serverNow().toISOString()).toBe('2026-12-30T11:51:00.000Z')
 })

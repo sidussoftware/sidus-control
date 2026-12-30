@@ -89,6 +89,7 @@ export function MetricChart({ title, when, points, endsNow, series, ...scale }: 
                 width={44}
                 domain={[0, top]}
                 ticks={[0, top / 2, top]}
+                interval={0} // all: by default the one at the edge is left out
                 tickFormatter={formatTick}
                 axisLine={false}
                 tickLine={false}

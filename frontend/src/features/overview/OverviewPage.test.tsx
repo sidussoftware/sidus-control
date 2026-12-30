@@ -3,7 +3,16 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { Container, ContainerStatus, Server } from '../../api/types'
 import type { Language } from '../../i18n'
-import { aContainer, ago, aServer, expectAccessible, mockApi, renderApp, text } from '../../testing'
+import {
+  aContainer,
+  ago,
+  aServer,
+  expectAccessible,
+  holdApi,
+  mockApi,
+  renderApp,
+  text,
+} from '../../testing'
 
 const me = (language: Language) => ({ body: { username: 'ana', language } })
 
@@ -295,12 +304,59 @@ it('keeps showing data and says so when a refresh fails', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('says so when the first load fails', async () => {
-  mockApi({ 'GET /auth/me': me('it'), 'GET /servers': { body: [] } })
+it('says so when the first load fails, once, until a new try succeeds', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const down = { status: 500, body: { code: 'INTERNAL_SERVER_ERROR' } }
+  mockApi({
+    'GET /auth/me': me('it'),
+    'GET /servers': { body: [aServer()] },
+    'GET /containers': [down, down, { body: [] }],
+  })
+  await renderApp('/', 'it')
+  const alert = await screen.findByRole('alert')
+  expect(text(alert)).toContain('Il pannello ha avuto un problema')
+  await headlineIs('Panoramica')
+
+  // The same element, so that a screen reader does not say it again.
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+  expect(screen.getByRole('alert')).toBe(alert)
+
+  const release = holdApi('/containers')
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+  expect(screen.getByRole('alert')).toBe(alert)
+  release()
+  await headlineIs('Tutto in ordine')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps the title of the tab true also when the tab is hidden', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  mockApi({
+    'GET /auth/me': me('it'),
+    'GET /servers': [{ body: [aServer()] }, { body: [aServer({ status: 'UNREACHABLE' })] }],
+    'GET /containers': { body: [] },
+  })
+  await renderApp('/', 'it')
+  await headlineIs('Tutto in ordine')
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+  await waitFor(() => expect(document.title).toBe('apps-01 non risponde · Sidus Control'))
+})
+
+it("counts the time with the server's clock when the browser's is wrong", async () => {
+  const headers = { Date: new Date(ago(10)).toUTCString() } // the browser is 10 minutes ahead
+  const down = { status: 'UNREACHABLE', statusSince: ago(14.5) } as const
+  mockApi({
+    'GET /auth/me': { ...me('it'), headers },
+    'GET /servers': { body: [aServer(down)], headers },
+    'GET /containers': { body: [aContainer({ status: 'STARTING', statusSince: ago(12.5) })] },
+  })
   await renderApp('/', 'it')
 
-  expect(text(await screen.findByRole('alert'))).toContain('Il pannello non risponde')
-  await headlineIs('Panoramica')
+  expect(text(await card('apps-01'))).toContain('Non risponde da 4 min')
+  expect(text(rows()[0])).toContain('In avvio da 2 min')
 })
 
 it('starts a new page from the top', async () => {

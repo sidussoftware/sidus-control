@@ -16,6 +16,7 @@ interface Props {
 export function ContainerTable({ containers, servers, showServer }: Props) {
   const { t } = useTranslation()
   const title = useId()
+  const now = useNow()
   if (containers.length === 0) {
     return (
       <section className="section">
@@ -54,6 +55,7 @@ export function ContainerTable({ containers, servers, showServer }: Props) {
                 versionOf(container),
                 <State
                   container={container}
+                  now={now}
                   server={servers.find((server) => server.id === container.serverId)}
                 />,
                 formatPercent(container.cpuPercent),
@@ -84,12 +86,18 @@ function whyNone(servers: Server[]) {
   return isKnown ? 'container.none' : 'container.notRead'
 }
 
-function State({ container, server }: { container: Container; server?: Server }) {
+interface StateProps {
+  container: Container
+  server?: Server
+  now: Date
+}
+
+function State({ container, server, now }: StateProps) {
   const { t } = useTranslation()
   const { status, problem } = container
   // How long it has been running is what Docker says: the panel may know it only since yesterday.
   const start = (status === 'OK' && container.startedAt) || container.statusSince
-  const since = formatSince(start, useNow())
+  const since = formatSince(start, now)
   const context = status === 'UNKNOWN' ? whyUnknown(server) : undefined
   return (
     <StatusLabel tone={problem ? 'problem' : status === 'OK' ? 'ok' : 'neutral'}>

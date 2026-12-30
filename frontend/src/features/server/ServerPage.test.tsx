@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { Server } from '../../api/types'
 import type { Language } from '../../i18n'
 import {
@@ -8,6 +8,7 @@ import {
   aHistory,
   aServer,
   expectAccessible,
+  holdApi,
   mockApi,
   renderApp,
   text,
@@ -34,6 +35,12 @@ async function serverPage(
   const { container } = await renderApp('/servers/s1', language)
   return { requests, container }
 }
+
+beforeEach(() => {
+  // In jsdom all texts have no size, and Recharts leaves out the labels that have no room.
+  const size = { width: 30, height: 20 } as DOMRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(size)
+})
 
 const nameIs = (name: string) => screen.findByRole('heading', { level: 1, name })
 const chart = async (name: RegExp) => screen.findByRole('application', { name })
@@ -87,21 +94,47 @@ it('range buttons load 1h 6h 24h 7d 30d, 24h first', async () => {
 })
 
 it('keeps the previous chart while another range loads', async () => {
-  let answer = () => {}
   const { container } = await serverPage()
   await chart(/^CPU/)
-  const real = window.fetch
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (url.endsWith('range=7d')) await new Promise<void>((resolve) => (answer = resolve))
-    return real(url, init)
-  })
+  const release = holdApi('range=7d')
 
   await userEvent.click(screen.getByRole('button', { name: '7 g' }))
 
   await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull())
   expect(await chart(/^CPU/)).toBeDefined()
-  answer()
+  release()
   await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+})
+
+it("never shows the charts of another server while a server's own load", async () => {
+  await serverPage({}, [10, 20], {
+    'GET /servers/s2': { body: aServer({ id: 's2', name: 'proxy-01' }) },
+    'GET /containers?serverId=s2': { body: [] },
+    'GET /servers/s2/metrics?range=24h': { body: aHistory([50, 60]) },
+  })
+  await chart(/^CPU.*media 15%/)
+  const release = holdApi('/servers/s2/metrics')
+
+  act(() => {
+    window.history.pushState(null, '', '/servers/s2')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+
+  await nameIs('proxy-01')
+  expect(screen.queryByRole('application')).toBeNull()
+  release()
+  await chart(/^CPU.*media 55%/)
+})
+
+it('choosing a range does not move the page, also after a reload', async () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo')
+  await serverPage()
+  await chart(/^CPU/)
+
+  await userEvent.click(screen.getByRole('button', { name: '7 g' }))
+
+  await waitFor(() => expect(window.location.search).toBe('?range=7d'))
+  expect(scrollTo).not.toHaveBeenCalled()
 })
 
 it('a missing minute breaks the line instead of dropping to zero', async () => {
@@ -207,6 +240,7 @@ it.each([
   [404, 'NOT_FOUND'],
   [400, 'BAD_REQUEST'], // an id that is not even an id
 ])('has a page for a server that does not exist (%i)', async (status, code) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   const { container } = await serverPage({}, [], {
     'GET /servers/s1': { status, body: { code } },
     'GET /containers?serverId=s1': { status, body: { code } },
@@ -216,6 +250,12 @@ it.each([
   expect(document.title).toBe('Server non trovato · Sidus Control')
   expect(screen.getByRole('link', { name: 'Torna alla panoramica' })).toBeDefined()
   expect(screen.queryByRole('alert')).toBeNull()
+
+  // Also while it is asked again.
+  holdApi('/servers/s1')
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+  await nameIs('Server non trovato')
+  vi.useRealTimers() // axe waits for them
   await expectAccessible(container)
 })
 
@@ -260,6 +300,13 @@ it('says so when a refresh or a range fails, and keeps the rest', async () => {
     expect(text(screen.getByRole('alert'))).toContain('Il pannello ha avuto un problema'),
   )
   expect(screen.getByRole('table')).toBeDefined()
+
+  // While it tries again, the charts of the other range do not come back.
+  const alert = screen.getByRole('alert')
+  holdApi('range=7d')
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+  expect(screen.getByRole('alert')).toBe(alert)
+  expect(screen.queryByRole('application')).toBeNull()
 })
 
 it('offers a reload when the page itself breaks, as when its file is gone after an update', async () => {

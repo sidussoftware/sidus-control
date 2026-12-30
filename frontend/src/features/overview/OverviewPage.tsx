@@ -13,25 +13,26 @@ export function OverviewPage() {
   const servers = useServers()
   const containers = useContainers()
   const loaded = servers.data && containers.data
-  const failed = servers.isError || containers.isError
+  const failure = servers.error ?? containers.error
 
   const { key, values } = loaded
     ? headline(servers.data, containers.data)
     : { key: 'overview.title', values: {} }
   // "All fine" is about now: old data cannot say it.
   const title =
-    failed && key === 'overview.headline.ok' ? t('overview.headline.outdated') : t(key, values)
+    failure && key === 'overview.headline.ok' ? t('overview.headline.outdated') : t(key, values)
   usePageTitle(title)
 
   if (!loaded) {
     return (
       <div className="page">
         <h1>{title}</h1>
-        {failed && <ErrorMessage error={servers.error ?? containers.error} />}
+        {failure && <ErrorMessage error={failure} />}
       </div>
     )
   }
   const reachable = servers.data.filter((server) => server.status === 'OK').length
+  const problems = containers.data.filter((container) => container.problem)
   return (
     <div className="page">
       <div className="title-with-action">
@@ -54,7 +55,7 @@ export function OverviewPage() {
               <ServerCard
                 key={server.id}
                 server={server}
-                hasProblem={containers.data.some((c) => c.problem && c.serverId === server.id)}
+                hasProblem={problems.some((c) => c.serverId === server.id)}
               />
             ))}
           </div>

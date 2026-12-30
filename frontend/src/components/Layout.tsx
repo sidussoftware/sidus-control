@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigationType } from 'react-router'
 import { api } from '../api/client'
@@ -20,7 +20,10 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
   const main = useFocusOnChange<HTMLElement>(pathname, key !== 'default')
   // Going back or forward, the browser itself returns to where the page was.
   const isNewPage = useNavigationType() !== 'POP'
+  const shownPath = useRef<string>(null)
   useEffect(() => {
+    if (shownPath.current === pathname) return // only the rest of the address has changed
+    shownPath.current = pathname
     if (isNewPage) window.scrollTo(0, 0)
   }, [pathname, isNewPage])
 

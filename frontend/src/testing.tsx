@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { setClock } from './api/clock'
 import type { Container, MetricHistory, MetricPoint, Server } from './api/types'
 import App from './App'
 import i18n, { type Language } from './i18n'
@@ -23,6 +24,7 @@ window.scrollTo = () => {} // jsdom has none
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  setClock(new Date().toISOString())
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -53,6 +55,18 @@ export function mockApi(replies: Record<string, Reply | Reply[]>) {
     return new Response(status === 204 ? null : JSON.stringify(body), { status, headers })
   })
   return requests
+}
+
+/** From now on, the calls whose path has `part` get no answer until the returned function is called. */
+export function holdApi(part: string) {
+  const real = window.fetch
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes(part)) await released
+    return real(url, init)
+  })
+  return release
 }
 
 /** Records the full page loads, which jsdom cannot do. */

@@ -1,3 +1,5 @@
+import { setClock } from './clock'
+
 /** Field name → translation key of what is wrong with it. */
 export type FieldErrors = Record<string, string>
 
@@ -45,7 +47,9 @@ export async function api<T>(
     token = csrfToken()
     if (token && init.method) headers.set('X-XSRF-TOKEN', token)
     try {
-      return await fetch(`/api/v1${path}`, { ...init, headers })
+      const response = await fetch(`/api/v1${path}`, { ...init, headers })
+      setClock(response.headers.get('Date'))
+      return response
     } catch {
       throw new ApiError(0, 'NETWORK')
     }
