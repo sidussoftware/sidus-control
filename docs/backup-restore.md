@@ -68,15 +68,18 @@ docker compose up -d --wait db &&
   docker compose exec -T db dropdb -U sidus --if-exists sidus_new &&
   docker compose exec -T db createdb -U sidus sidus_new &&
   docker compose exec -T db pg_restore -U sidus -d sidus_new --exit-on-error < "$backup" &&
+  { docker compose exec -T db psql -U sidus -d sidus_new -At -c "SELECT script FROM flyway_schema_history" |
+    grep -qx V2026_12_30_1000__create_accounts.sql ||
+    { echo "Stopped: this is not a backup of Sidus Control"; false; }; } &&
   docker compose stop app &&
   docker compose exec -T db psql -U sidus -d postgres -v ON_ERROR_STOP=1 \
     -c "DROP DATABASE IF EXISTS sidus WITH (FORCE)" -c "ALTER DATABASE sidus_new RENAME TO sidus" &&
   docker compose up -d --wait && echo "Restored: $backup"
 ```
 
-It first restores into a new database, and puts that in place of the old one only if the whole backup was read. If the
-last line is not `Restored: …`, look at the error above it. With a file that is missing or damaged, nothing has changed
-and the panel is still running.
+It first restores into a new database, and puts that in place of the old one only if the whole backup was read and it is
+one of this panel. If the last line is not `Restored: …`, look at the error above it. With a file that is missing,
+damaged or of another program, nothing has changed and the panel is still running.
 
 Log in with the username, password and authenticator app of the time of the backup.
 
@@ -91,9 +94,12 @@ Try a restore once, before you need it.
    `PANEL_ADDRESSES`, if it is not empty. Write the [addresses of the new
    one](add-server.md#accept-the-panel-only-from-its-address): with the old ones, Docker cannot start the panel, or the
    servers refuse it.
-3. Copy the backup into the folder `backups` and [restore it](#restore). This also starts the panel.
-4. [Put HTTPS in front of it](install.md#3-put-https-in-front-of-it).
-5. [Let the panel into the servers again](#the-ssh-key): it has a new key.
+3. If `compose.override.yaml` names the network of a proxy that runs in Docker, install and start that proxy here before
+   you go on, and check that [its network](install.md#nginx-proxy-manager-in-docker-on-the-same-machine) still has the
+   same name. Without it the restore stops with `network … declared as external, but could not be found`.
+4. Copy the backup into the folder `backups` and [restore it](#restore). This also starts the panel.
+5. [Put HTTPS in front of it](install.md#3-put-https-in-front-of-it).
+6. [Let the panel into the servers again](#the-ssh-key): it has a new key.
 
 ## The SSH key
 

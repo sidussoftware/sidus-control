@@ -162,10 +162,17 @@ size=$(stat -c %s "$good")
 : >empty.dump
 head -c $((size / 2)) "$good" >half.dump
 head -c $((size * 9 / 10)) "$good" >almost.dump
-for backup in '' missing.dump empty.dump half.dump almost.dump; do
+# Whole, but not of this panel: a database without tables, and one of another program that uses Flyway too
+docker compose exec -T db createdb -U sidus other
+docker compose exec -T db pg_dump -U sidus -Fc other >no-tables.dump
+docker compose exec -T db psql -q -U sidus -d other -c "CREATE TABLE flyway_schema_history AS SELECT 'V1__create_accounts.sql' AS script"
+docker compose exec -T db pg_dump -U sidus -Fc other >other-program.dump
+docker compose exec -T db dropdb -U sidus other
+for backup in '' missing.dump empty.dump half.dump almost.dump no-tables.dump other-program.dump; do
   if output=$(run_guide backup-restore.md restore 2>&1); then fail "it restored '$backup'"; fi
   assert_eq 2 "$(sql 'SELECT count(*) FROM activities')"
   curl -fsS -o /dev/null http://127.0.0.1:8080/actuator/health || fail "'$backup' stopped the panel"
+  [[ $backup != *-* || $output == *"not a backup of Sidus Control"* ]] || fail "nothing says what is wrong with '$backup'"
 done
 backup=$good
 run_guide backup-restore.md restore
