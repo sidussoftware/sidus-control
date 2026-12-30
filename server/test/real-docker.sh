@@ -61,7 +61,6 @@ set_up_rootless() {
   sed -i '/^XDG_\(RUNTIME_DIR\|CONFIG_HOME\)=/d' /etc/environment
   useradd --create-home --shell /bin/bash "$user"
   # The runner's /home has default ACLs; in the new home they would stop rootless Docker from copying volumes
-  getfacl -p /home
   setfacl -R -b "/home/$user"
   uid=$(id -u "$user")
   loginctl enable-linger "$user"
@@ -79,7 +78,8 @@ if [[ $mode == rootless ]]; then set_up_rootless; fi
 d version
 assert_eq cgroup2fs "$(stat -fc %T /sys/fs/cgroup)"
 assert_eq 2 "$(d info --format '{{.CgroupVersion}}')"
-assert_eq "" "$(d ps -aq)"
+containers=$(d ps -aq) # on its own line, so that a failing "d ps" stops the script
+assert_eq "" "$containers"
 
 [[ -e /etc/ssh/ssh_host_ed25519_key ]] || ssh-keygen -A
 systemctl start ssh
