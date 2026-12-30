@@ -11,7 +11,8 @@ import java.util.UUID;
  * A server as the pages show it. Unless the status is OK, the values are those of lastContactAt.
  *
  * @param confirmed whether a host key has been confirmed: without one the server is never read
- * @param lastError why the server could not be read, or null
+ * @param lastError why the server could not be read, or null; if it is null with UNREACHABLE, there
+ *     are just no recent readings
  * @param dockerError why the containers could not be read, or null
  * @param current null if there is no reading in the last 30 days
  * @param containersOk those that run or ended well, among containersTotal

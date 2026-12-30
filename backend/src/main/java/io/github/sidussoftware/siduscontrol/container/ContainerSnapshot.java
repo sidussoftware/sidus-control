@@ -104,6 +104,10 @@ class ContainerSnapshot {
     return dockerId;
   }
 
+  ContainerStatus getStatus() {
+    return status;
+  }
+
   /**
    * @param shownStatus UNKNOWN if the containers of the server cannot be read now
    */

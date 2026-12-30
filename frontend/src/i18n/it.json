@@ -21,6 +21,8 @@
       "empty": "Aggiungi il tuo primo server",
       "unreachable_one": "{{name}} non risponde",
       "unreachable_other": "{{count}} server non rispondono",
+      "notRead_one": "Nessuna lettura recente di {{name}}",
+      "notRead_other": "Nessuna lettura recente di {{count}} server",
       "hostKey_one": "L'identità di {{name}} è cambiata",
       "hostKey_other": "L'identità di {{count}} server è cambiata",
       "docker_one": "Docker non risponde su {{name}}",
@@ -75,6 +77,7 @@
       "PENDING": "Non ancora letto",
       "OK": "Raggiungibile",
       "UNREACHABLE": "Non risponde da {{since}}",
+      "UNREACHABLE_notRead": "Non letto da {{since}}",
       "HOST_KEY_CHANGED": "L'identità è cambiata"
     },
     "cpu": "CPU",
@@ -134,7 +137,7 @@
     "memory": "Memoria",
     "none": "Nessun container.",
     "noDocker": "Docker non è installato: si vede solo l'andamento del server.",
-    "notRead": "I container non sono ancora stati letti.",
+    "notRead": "Per ora il pannello non sa quali container ci sono.",
     "status": {
       "OK": "Attivo da {{since}}",
       "STARTING": "In avvio da {{since}}",
@@ -145,6 +148,7 @@
       "RESTARTING": "Si riavvia da solo, da {{since}}",
       "UNKNOWN": "Sconosciuto da {{since}}",
       "UNKNOWN_server": "Sconosciuto, server irraggiungibile",
+      "UNKNOWN_notRead": "Sconosciuto, nessuna lettura recente del server",
       "UNKNOWN_docker": "Sconosciuto, Docker non risponde",
       "UNKNOWN_pending": "Sconosciuto, server non ancora letto"
     }

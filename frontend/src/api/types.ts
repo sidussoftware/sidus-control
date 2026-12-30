@@ -29,7 +29,7 @@ export interface Server {
   status: ServerStatus
   statusSince: string
   lastContactAt: string | null
-  /** Codes, like those of ApiError. */
+  /** Codes, like those of ApiError. UNREACHABLE without one: there are just no recent readings. */
   lastError: string | null
   dockerError: string | null
   scriptOutdated: boolean

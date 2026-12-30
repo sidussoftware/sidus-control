@@ -14,6 +14,7 @@ import {
   text,
 } from '../../testing'
 
+const down = { status: 'UNREACHABLE', lastError: 'UNREACHABLE' } as const
 const me = (language: Language) => ({ body: { username: 'ana', language } })
 
 function overview(servers: Server[], containers: Container[] = [], language: Language = 'it') {
@@ -140,8 +141,7 @@ it('shows old values in grey with their time when a server is unreachable', asyn
   overview(
     [
       aServer({
-        status: 'UNREACHABLE',
-        lastError: 'UNREACHABLE',
+        ...down,
         lastContactAt: contact.toISOString(),
         statusSince: contact.toISOString(),
         containersOk: 0,
@@ -162,6 +162,29 @@ it('shows old values in grey with their time when a server is unreachable', asyn
   expect(text(apps)).not.toContain('in salute')
   expect((await card('proxy-01')).className).not.toContain('stale')
   expect(text(rows()[0])).toContain('Sconosciuto, server irraggiungibile––')
+})
+
+it.each([
+  ['it', 'Nessuna lettura recente di apps-01', 'Non letto da 4 min', 'nessuna lettura recente'],
+  ['en', 'No recent reading of apps-01', 'Not read for 4 min', 'no recent reading'],
+] as const)('blames nobody when there are no recent readings (%s)', async (language, ...texts) => {
+  const [headline, status, why] = texts
+  const old = { status: 'UNREACHABLE', statusSince: ago(4), lastContactAt: ago(4) } as const
+  overview(
+    [aServer({ ...old, containersOk: 0 })],
+    [aContainer({ status: 'UNKNOWN', cpuPercent: null, memoryBytes: null })],
+    language,
+  )
+
+  await headlineIs(headline)
+  const apps = await card('apps-01')
+  expect(apps.className).toMatch(/problem.*stale/)
+  expect(text(apps)).toContain(status)
+  expect(text(apps)).toMatch(/Valori del|Values from/)
+  expect(text(rows()[0])).toContain(why)
+  expect(document.body.textContent).not.toMatch(
+    /non risponde|irraggiungibile|answering|cannot be reached/,
+  )
 })
 
 it('writes the date too when the values are not of today', async () => {
@@ -272,7 +295,7 @@ it('invites to add a server when there are none', async () => {
 
 it('refreshes every 30 seconds in background and shows the last update time', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 30, 14, 31, 50) })
-  const { requests } = overview([aServer({ status: 'UNREACHABLE', statusSince: ago(4) })])
+  const { requests } = overview([aServer({ ...down, statusSince: ago(4) })])
   await screen.findByText(/alle 14:31\./)
   expect(screen.getByText('Non risponde da 4 min')).toBeDefined()
   const calls = () => requests.filter(({ path }) => path !== '/auth/me')
@@ -342,7 +365,7 @@ it('keeps the title of the tab true also when the tab is hidden', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   mockApi({
     'GET /auth/me': me('it'),
-    'GET /servers': [{ body: [aServer()] }, { body: [aServer({ status: 'UNREACHABLE' })] }],
+    'GET /servers': [{ body: [aServer()] }, { body: [aServer(down)] }],
     'GET /containers': { body: [] },
   })
   await renderApp('/', 'it')
@@ -356,10 +379,10 @@ it('keeps the title of the tab true also when the tab is hidden', async () => {
 
 it("counts the time with the server's clock when the browser's is wrong", async () => {
   const headers = { Date: new Date(ago(10)).toUTCString() } // the browser is 10 minutes ahead
-  const down = { status: 'UNREACHABLE', statusSince: ago(14.5) } as const
+  const since = { statusSince: ago(14.5) }
   mockApi({
     'GET /auth/me': { ...me('it'), headers },
-    'GET /servers': { body: [aServer(down)], headers },
+    'GET /servers': { body: [aServer({ ...down, ...since })], headers },
     'GET /containers': { body: [aContainer({ status: 'STARTING', statusSince: ago(12.5) })] },
   })
   await renderApp('/', 'it')

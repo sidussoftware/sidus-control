@@ -13,6 +13,7 @@ import io.github.sidussoftware.siduscontrol.ssh.SshClient;
 import io.github.sidussoftware.siduscontrol.ssh.SshException;
 import io.github.sidussoftware.siduscontrol.status.StatusParser;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -79,11 +80,13 @@ class ServerService {
   List<ServerView> list() {
     var current = metrics.latest();
     var counts = containers.count();
+    Instant now = clock.instant();
     return servers.findAll(Sort.by("name")).stream()
         .map(server ->
             server.toView(
                 current.get(server.getId()),
-                counts.getOrDefault(server.getId(), ContainerCount.NONE)))
+                counts.getOrDefault(server.getId(), ContainerCount.NONE),
+                now))
         .toList();
   }
 

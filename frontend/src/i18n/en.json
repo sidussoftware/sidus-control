@@ -21,6 +21,8 @@
       "empty": "Add your first server",
       "unreachable_one": "{{name}} is not answering",
       "unreachable_other": "{{count}} servers are not answering",
+      "notRead_one": "No recent reading of {{name}}",
+      "notRead_other": "No recent reading of {{count}} servers",
       "hostKey_one": "The identity of {{name}} has changed",
       "hostKey_other": "The identity of {{count}} servers has changed",
       "docker_one": "Docker is not answering on {{name}}",
@@ -75,6 +77,7 @@
       "PENDING": "Not read yet",
       "OK": "Reachable",
       "UNREACHABLE": "Not answering for {{since}}",
+      "UNREACHABLE_notRead": "Not read for {{since}}",
       "HOST_KEY_CHANGED": "Its identity has changed"
     },
     "cpu": "CPU",
@@ -134,7 +137,7 @@
     "memory": "Memory",
     "none": "No containers.",
     "noDocker": "Docker is not installed: only the server's history is shown.",
-    "notRead": "The containers have not been read yet.",
+    "notRead": "For now the panel does not know which containers there are.",
     "status": {
       "OK": "Running for {{since}}",
       "STARTING": "Starting for {{since}}",
@@ -145,6 +148,7 @@
       "RESTARTING": "Restarting by itself for {{since}}",
       "UNKNOWN": "Unknown for {{since}}",
       "UNKNOWN_server": "Unknown, the server cannot be reached",
+      "UNKNOWN_notRead": "Unknown, no recent reading of the server",
       "UNKNOWN_docker": "Unknown, Docker is not answering",
       "UNKNOWN_pending": "Unknown, server not read yet"
     }

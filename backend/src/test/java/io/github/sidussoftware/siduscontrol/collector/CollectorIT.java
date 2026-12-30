@@ -316,6 +316,39 @@ class CollectorIT extends IntegrationTest {
     assertThat(samples(web)).isEqualTo(2);
   }
 
+  // The panel was off, or its collector is stuck: nobody knows how the server is now.
+  @Test
+  void anOkWithoutReadingsLastsThreeMinutes() throws Exception {
+    var web = server("web");
+    web.container("a");
+    round();
+    Instant lastContact = clock.instant();
+    JsonNode before = web.view();
+    web.fails(Reason.KEY_REJECTED);
+    nextRound(); // one failure is ignored, so its reason must not appear later either
+
+    clock.advance(Duration.ofMinutes(2));
+    assertThat(web.view()).isEqualTo(before);
+    expectContainer(web, "OK", false, lastContact);
+
+    clock.advance(Duration.ofMillis(1));
+    JsonNode after = web.view();
+    assertThat(after.get("status").asString()).isEqualTo("UNREACHABLE");
+    assertThat(instant(after, "statusSince")).isEqualTo(lastContact);
+    assertThat(instant(after, "lastContactAt")).isEqualTo(lastContact);
+    assertThat(after.get("lastError").isNull()).isTrue();
+    assertThat(after.get("current")).isEqualTo(before.get("current"));
+    assertThat(after.get("containersTotal").asInt()).isEqualTo(1);
+    assertThat(after.get("containersOk").asInt()).isZero();
+    expectContainer(web, "UNKNOWN", false, lastContact);
+    assertThat(container(web).get("memoryBytes").isNull()).isTrue();
+
+    web.failure = null;
+    round();
+    assertThat(web.view().get("status").asString()).isEqualTo("OK");
+    expectContainer(web, "OK", false, lastContact);
+  }
+
   @Test
   void aServerNeverReachedIsUnreachableSinceTheFirstFailure() throws Exception {
     var web = server("web");
@@ -366,7 +399,8 @@ class CollectorIT extends IntegrationTest {
     assertThat(container(web).get("status").asString()).isEqualTo("UNKNOWN");
 
     web.failure = null;
-    nextRound();
+    clock.advance(Duration.ofHours(1));
+    round();
     assertThat(web.calls).isEqualTo(2);
     assertThat(web.view().get("status").asString()).isEqualTo("HOST_KEY_CHANGED");
 
@@ -765,10 +799,14 @@ class CollectorIT extends IntegrationTest {
 
     collector.stop();
     collector = newCollector();
-    clock.advance(Duration.ofHours(5));
+    clock.advance(Duration.ofMinutes(2));
     assertThat(web.view()).isEqualTo(before);
+    clock.advance(Duration.ofHours(5));
+    assertThat(web.view().get("status").asString()).isEqualTo("UNREACHABLE");
+    assertThat(web.view().get("current")).isEqualTo(before.get("current"));
 
     round();
+    assertThat(web.view().get("status").asString()).isEqualTo("OK");
     assertThat(web.view().at("/current/cpuPercent").isNull()).isTrue();
     assertThat(web.view().at("/current/memoryUsed").asInt()).isEqualTo(3000);
     nextRound();

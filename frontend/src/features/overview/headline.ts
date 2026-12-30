@@ -1,9 +1,11 @@
 import type { Container, Server } from '../../api/types'
+import { isNotRead } from './isNotRead'
 
 /** The most important thing to know, as a translation key and its values. */
 export function headline(servers: Server[], containers: Container[]) {
   const candidates: [string, Server[]][] = [
-    ['unreachable', servers.filter((s) => s.status === 'UNREACHABLE')],
+    ['unreachable', servers.filter((s) => s.status === 'UNREACHABLE' && !isNotRead(s))],
+    ['notRead', servers.filter(isNotRead)],
     ['hostKey', servers.filter((s) => s.status === 'HOST_KEY_CHANGED')],
     ['docker', servers.filter((s) => s.status === 'OK' && s.dockerError)],
   ]

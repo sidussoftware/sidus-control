@@ -1,5 +1,7 @@
 package io.github.sidussoftware.siduscontrol.container;
 
+import io.github.sidussoftware.siduscontrol.server.ServerStatus;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,18 +9,18 @@ import org.springframework.data.jpa.repository.Query;
 
 interface ContainerRepository extends JpaRepository<ContainerSnapshot, UUID> {
 
-  /** The stored status, or UNKNOWN if the panel cannot see the containers of that server now. */
-  String SHOWN_STATUS =
+  /** What decides whether the panel sees the containers of a server now. */
+  record ServerState(ServerStatus status, Instant lastContactAt, String dockerError) {}
+
+  String SERVER_STATE =
       """
-      CASE WHEN s.status = io.github.sidussoftware.siduscontrol.server.ServerStatus.OK
-          AND s.dockerError IS NULL
-        THEN c.status
-        ELSE io.github.sidussoftware.siduscontrol.container.ContainerStatus.UNKNOWN END
+      new io.github.sidussoftware.siduscontrol.container.ContainerRepository$ServerState(
+        s.status, s.lastContactAt, s.dockerError)
       """;
 
-  record Found(ContainerSnapshot snapshot, ContainerStatus shownStatus, String serverName) {}
+  record Found(ContainerSnapshot snapshot, String serverName, ServerState server) {}
 
-  record StatusCount(UUID serverId, ContainerStatus status, long containers) {}
+  record StatusCount(UUID serverId, ContainerStatus status, long containers, ServerState server) {}
 
   List<ContainerSnapshot> findByServerId(UUID serverId);
 
@@ -26,10 +28,11 @@ interface ContainerRepository extends JpaRepository<ContainerSnapshot, UUID> {
    * @param serverId null for all the servers
    */
   @Query(
-      "SELECT new io.github.sidussoftware.siduscontrol.container.ContainerRepository$Found(c, "
-          + SHOWN_STATUS
+      "SELECT new io.github.sidussoftware.siduscontrol.container.ContainerRepository$Found("
+          + "c, s.name, "
+          + SERVER_STATE
           + """
-          , s.name)
+          )
           FROM ContainerSnapshot c JOIN Server s ON s.id = c.serverId
           WHERE c.serverId = coalesce(:serverId, c.serverId)
           ORDER BY s.name, coalesce(c.project, c.name), c.name, c.id
@@ -38,14 +41,14 @@ interface ContainerRepository extends JpaRepository<ContainerSnapshot, UUID> {
 
   @Query(
       "SELECT new io.github.sidussoftware.siduscontrol.container.ContainerRepository$StatusCount("
-          + "c.serverId, "
-          + SHOWN_STATUS
+          + "c.serverId, c.status, count(c), "
+          + SERVER_STATE
           + """
-          , count(c))
+          )
           FROM ContainerSnapshot c JOIN Server s ON s.id = c.serverId
-          GROUP BY c.serverId, c.status, s.status, s.dockerError
+          GROUP BY c.serverId, c.status, s.status, s.lastContactAt, s.dockerError
           """)
-  List<StatusCount> countByShownStatus();
+  List<StatusCount> countByStatus();
 
   @Query("SELECT count(s) > 0 FROM Server s WHERE s.id = :serverId")
   boolean serverExists(UUID serverId);

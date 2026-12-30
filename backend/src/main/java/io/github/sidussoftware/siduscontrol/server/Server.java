@@ -191,16 +191,17 @@ class Server {
   /**
    * @param current the last sample, or null
    */
-  ServerView toView(HostSample current, ContainerCount containers) {
+  ServerView toView(HostSample current, ContainerCount containers, Instant now) {
     ServerSettings settings = getSettings();
+    ServerStatus shownStatus = status.shownAt(now, lastContactAt);
     return new ServerView(
         id,
         name,
         address,
         sshPort,
         hostKey != null,
-        status,
-        statusSince,
+        shownStatus,
+        shownStatus == status ? statusSince : lastContactAt,
         lastContactAt,
         lastError,
         dockerError,

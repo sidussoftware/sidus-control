@@ -4,7 +4,8 @@ import i18n from '../../i18n'
 import { aContainer, aServer } from '../../testing'
 import { headline } from './headline'
 
-const down = aServer({ status: 'UNREACHABLE' })
+const down = aServer({ status: 'UNREACHABLE', lastError: 'UNREACHABLE' })
+const notRead = aServer({ status: 'UNREACHABLE' })
 const changed = aServer({ status: 'HOST_KEY_CHANGED' })
 const noDocker = aServer({ dockerError: 'DOCKER_UNREACHABLE' })
 const pending = aServer({ name: 'new-01', status: 'PENDING' })
@@ -14,6 +15,9 @@ const unknown = aContainer({ status: 'UNKNOWN' })
 it.each<[Server[], Container[], string, string]>([
   [[down], [], 'apps-01 non risponde', 'apps-01 is not answering'],
   [[down, down], [], '2 server non rispondono', '2 servers are not answering'],
+  // It may be the panel that does not read.
+  [[notRead], [unknown], 'Nessuna lettura recente di apps-01', 'No recent reading of apps-01'],
+  [[notRead, notRead], [], 'Nessuna lettura recente di 2 server', 'No recent reading of 2 servers'],
   [[changed], [], "L'identità di apps-01 è cambiata", 'The identity of apps-01 has changed'],
   [
     [changed, changed],
@@ -47,10 +51,16 @@ it.each<[Server[], Container[], string, string]>([
   [[], [], 'Aggiungi il tuo primo server', 'Add your first server'],
   // The first of the list wins.
   [
-    [pending, noDocker, changed, down],
+    [pending, noDocker, changed, notRead, down],
     [problem],
     'apps-01 non risponde',
     'apps-01 is not answering',
+  ],
+  [
+    [pending, noDocker, changed, notRead],
+    [problem],
+    'Nessuna lettura recente di apps-01',
+    'No recent reading of apps-01',
   ],
   [
     [pending, noDocker, changed],
@@ -67,7 +77,7 @@ it.each<[Server[], Container[], string, string]>([
   [[pending], [problem], 'Un container da controllare', 'One container to check'],
   // The last status of a server that is down hides an old Docker error.
   [
-    [aServer({ status: 'UNREACHABLE', dockerError: 'DOCKER_UNREACHABLE' })],
+    [{ ...down, dockerError: 'DOCKER_UNREACHABLE' }],
     [unknown],
     'apps-01 non risponde',
     'apps-01 is not answering',

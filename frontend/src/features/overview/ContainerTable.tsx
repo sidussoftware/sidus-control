@@ -4,6 +4,7 @@ import type { Container, Server } from '../../api/types'
 import { StatusLabel } from '../../components/StatusLabel'
 import { useNow } from '../../components/useNow'
 import { formatBytes, formatPercent, formatSince } from '../../i18n'
+import { isNotRead } from './isNotRead'
 
 interface Props {
   containers: Container[]
@@ -108,5 +109,6 @@ function State({ container, server, now }: StateProps) {
 
 function whyUnknown(server?: Server) {
   if (server?.status === 'OK') return server.dockerError ? 'docker' : undefined
-  return server?.status === 'PENDING' ? 'pending' : 'server'
+  if (server?.status === 'PENDING') return 'pending'
+  return server && isNotRead(server) ? 'notRead' : 'server'
 }

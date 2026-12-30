@@ -5,6 +5,7 @@ import { StatusLabel } from '../../components/StatusLabel'
 import { useNow } from '../../components/useNow'
 import { formatMoment, formatSince } from '../../i18n'
 import { serverPath } from '../server/serverPath'
+import { isNotRead } from './isNotRead'
 
 const TONES = {
   OK: 'ok',
@@ -17,9 +18,10 @@ const TONES = {
 export function ServerStatus({ server }: { server: Server }) {
   const { t } = useTranslation()
   const since = formatSince(server.statusSince, useNow())
+  const context = isNotRead(server) ? 'notRead' : undefined
   return (
     <StatusLabel tone={TONES[server.status]}>
-      {t(`server.status.${server.status}`, { since })}
+      {t(`server.status.${server.status}`, { since, context })}
     </StatusLabel>
   )
 }
