@@ -5,16 +5,20 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.session.Session;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
@@ -31,12 +35,31 @@ class SecurityIT extends IntegrationTest {
 
   @Test
   void apiIsClosedByDefault() throws Exception {
-    mvc.perform(get("/api/v1/anything")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/anything"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(401))
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
   @Test
   void postWithoutCsrfIsRefused() throws Exception {
-    mvc.perform(post("/api/v1/auth/login")).andExpect(status().isForbidden());
+    mvc.perform(post("/api/v1/auth/login"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+  }
+
+  // Errors raised outside Spring MVC (filters, request firewall) reach the client through /error.
+  @Test
+  void containerErrorsAreProblemDetails() throws Exception {
+    mvc.perform(
+            get("/error")
+                .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/api/v1/anything")
+                .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500))
+        .andExpect(status().isInternalServerError())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"));
   }
 
   @Test
@@ -69,6 +92,7 @@ class SecurityIT extends IntegrationTest {
         .andExpect(forwardedUrl(null));
     mvc.perform(get("/api/v1/servers/123/edit").with(user("owner")))
         .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
         .andExpect(forwardedUrl(null));
   }
 

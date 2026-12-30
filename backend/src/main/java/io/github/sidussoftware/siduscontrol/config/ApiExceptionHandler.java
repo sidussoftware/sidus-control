@@ -1,8 +1,47 @@
 package io.github.sidussoftware.siduscontrol.config;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-/** Turns {@link ApiException} and Spring MVC errors into Problem Details. */
+/**
+ * Every error of the API leaves from here, as Problem Details with a {@code code}: the one of an
+ * {@link ApiException}, otherwise the name of the HTTP status.
+ */
 @RestControllerAdvice
-class ApiExceptionHandler extends ResponseEntityExceptionHandler {}
+class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    var response = super.handleExceptionInternal(ex, body, headers, status, request);
+    if (response != null
+        && response.getBody() instanceof ProblemDetail problem
+        && (problem.getProperties() == null || !problem.getProperties().containsKey("code"))) {
+      problem.setProperty("code", HttpStatus.valueOf(response.getStatusCode().value()).name());
+    }
+    return response;
+  }
+
+  // Thrown on to Spring Security, which decides between 401 and 403.
+  @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+  void security(RuntimeException ex) {
+    throw ex;
+  }
+
+  @ExceptionHandler(Exception.class)
+  ResponseEntity<Object> unexpected(Exception ex, WebRequest request) {
+    logger.error("Unhandled error", ex);
+    var status = HttpStatus.INTERNAL_SERVER_ERROR;
+    return handleExceptionInternal(
+        ex, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);
+  }
+}
