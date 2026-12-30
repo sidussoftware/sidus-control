@@ -59,5 +59,47 @@ assert_eq 0 "$(status_of bash "$SETUP" --remove)"
 rm -r /srv/apps
 assert_untouched
 
+# The panel is reading at this moment: sudo has the panel's user only as its real user
+assert_eq 0 "$(status_of install_with "$OK")"
+fake_docker hang
+ssh_as_panel status >/dev/null 2>&1 &
+sleep 2
+pgrep -U sidus -x sudo >/dev/null || fail "no status in flight"
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+rm -r /srv/apps
+assert_untouched
+
+# A process that appears after the installer has looked for them
+assert_eq 0 "$(status_of install_with "$OK")"
+runuser -u sidus -- sleep 300 &
+sleep 1
+cat >/usr/local/sbin/pgrep <<'STUB'
+#!/bin/sh
+/usr/bin/pgrep "$@"
+code=$?
+if [ "$1" = -U ] && mkdir /tmp/started 2>/dev/null; then
+  setsid runuser -u sidus -- sleep 300 </dev/null >/dev/null 2>&1 &
+  sleep 1
+fi
+exit $code
+STUB
+chmod +x /usr/local/sbin/pgrep
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+test -d /tmp/started || fail "no process was started late"
+rm -r /srv/apps /usr/local/sbin/pgrep
+assert_untouched
+
+# A process that does not stop (here the first one, which the kernel protects): no endless wait
+assert_eq 0 "$(status_of install_with "$OK")"
+printf '#!/bin/sh\necho 1\n' >/usr/local/sbin/pgrep
+chmod +x /usr/local/sbin/pgrep
+assert_eq 1 "$(status_of timeout 30 bash "$SETUP" --remove)"
+assert_says "do not stop"
+getent passwd sidus >/dev/null || fail "the user was removed"
+rm /usr/local/sbin/pgrep
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+rm -r /srv/apps
+assert_untouched
+
 # It can be installed again
 assert_eq 0 "$(status_of install_with "$OK")"

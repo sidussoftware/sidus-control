@@ -34,6 +34,14 @@ assert_eq "sidus" "$(id -Gn sidus)"
 assert_eq "L" "$(passwd -S sidus | cut -d' ' -f2)"
 assert_eq "/usr/local/bin/sidus-gate" "$(getent passwd sidus | cut -d: -f7)"
 
+# Its numbers are far from those that users inside containers have, like 999; one that is there keeps its own
+for number in "$(id -u sidus)" "$(id -g sidus)"; do
+  ((number >= 600 && number <= 699)) || fail "sidus has the number $number"
+done
+usermod --uid 555 sidus
+assert_eq 0 "$(status_of install_with "$OK")"
+assert_eq 555 "$(id -u sidus)"
+
 # The gate: exactly "status" and nothing else
 assert_valid "$(status)"
 for command in "" "status " " status" "STATUS" "status; id" "status \$(id)" "bash" $'status\nid'; do

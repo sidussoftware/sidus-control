@@ -89,6 +89,17 @@ ln -sf bash /bin/sh
 refused "/etc/ssh/sshrc"
 ln -sf "$sh" /bin/sh # accepted again: the installation below works with sshrc in place
 
+# No number left for the user
+cp /etc/passwd /tmp/passwd
+for number in {600..699}; do echo "taken$number:x:$number:65534::/nonexistent:/bin/false"; done >>/etc/passwd
+assert_eq 1 "$(status_of install_with "$OK")"
+assert_says "between 600 and 699"
+assert_fails getent passwd sidus
+cp /tmp/passwd /etc/passwd
+assert_eq 0 "$(status_of bash "$SETUP" --remove)"
+rm -r /srv/apps
+assert_untouched
+
 # A Docker that is not running is only a warning
 assert_eq 0 "$(status_of install_with "$OK")"
 assert_says "Warning"

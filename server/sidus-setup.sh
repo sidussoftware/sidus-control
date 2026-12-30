@@ -21,6 +21,8 @@ SUDOERS=/etc/sudoers.d/sidus
 GATE=/usr/local/bin/sidus-gate
 CONTAINERS=/usr/local/bin/sidus-containers
 INSTALLED_COPY=/usr/local/sbin/sidus-setup
+# The user and group numbers of sidus: system ones, far from 999 and the others that users inside containers have
+FIRST_ID=600 LAST_ID=699
 SSH_RULES=/etc/ssh/sshd_config.d/20-sidus.conf
 OLD_SSH_RULES=/etc/ssh/sshd_config.d/.sidus.old # kept only during a run; sshd reads *.conf
 DEFAULT_HOST_KEY=/etc/ssh/ssh_host_ed25519_key
@@ -522,7 +524,10 @@ create_user() {
   fi
   # '*' is a password that nobody can type
   useradd --system --user-group --no-create-home --home-dir "$CONFIG_DIR" --shell "$GATE" --password '*' \
-    --comment "Sidus Control" sidus
+    -K SYS_UID_MIN=$FIRST_ID -K SYS_UID_MAX=$LAST_ID -K SYS_GID_MIN=$FIRST_ID -K SYS_GID_MAX=$LAST_ID \
+    --comment "Sidus Control" sidus ||
+    die "The user sidus was not created, for the reason shown above." \
+      "It needs a free user and group number between $FIRST_ID and $LAST_ID."
 }
 
 # ssh_rules [line…]: everything is inside the Match, so nothing here can change how somebody else logs in.
@@ -655,14 +660,23 @@ install_all() {
   stopped_halfway=''
 }
 
-# Containers often have a user with the same number as sidus: we stop only the processes that have the root folder
-# of this server, which are also the only ones that keep userdel from removing the user
+# stop_sidus_processes: userdel refuses while one runs with sidus as its user, real (like sudo) or effective. A process
+# of a container can have the same number: it has another root folder, userdel ignores it and we leave it alone.
 stop_sidus_processes() {
-  local pid stopped=''
-  for pid in $(pgrep -u sidus); do
-    if [[ /proc/$pid/root -ef / ]] && kill -KILL "$pid"; then stopped=yes; fi
+  local pid found _
+  # Again until none is left: one may have started another while we were looking
+  for _ in {1..10}; do
+    found=''
+    for pid in $({ pgrep -u sidus; pgrep -U sidus; } | sort -u); do
+      if [[ /proc/$pid/root -ef / ]]; then
+        found+=" $pid"
+        kill -KILL "$pid" 2>/dev/null || true # it may be gone already
+      fi
+    done
+    if [[ -z $found ]]; then return; fi
+    sleep 0.5
   done
-  if [[ -n $stopped ]]; then sleep 1; fi
+  die "Processes of the user sidus do not stop:$found"
 }
 
 remove_all() {
