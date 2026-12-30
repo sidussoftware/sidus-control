@@ -49,6 +49,12 @@ for denied in "DenyUsers mallory sid*" "DenyGroups sidus"; do
   assert_says "Nothing was changed"
   assert_untouched
 done
+# Except where it can only be seen once the user exists
+admin_sets "Match Group sidus" "DenyUsers sidus"
+refused "DenyUsers sidus"
+assert_says "stopped halfway"
+assert_fails test -e ~sidus/.ssh/authorized_keys
+bash "$SETUP" --remove >/dev/null
 # A Match that lets the panel choose the environment adds to ours, before and after our file
 for match in "Match all" "Match Address 127.0.0.0/8" "Match User !other,*"; do
   admin_sets "$match" "AcceptEnv LANG LC_* *"

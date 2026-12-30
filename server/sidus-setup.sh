@@ -138,7 +138,12 @@ check_ssh() {
       "Correct it, then run this again."
   fi
   [[ -d ${SSH_RULES%/*} ]] || explain_include
-  check_not_denied "$rules"
+  check_not_denied "$rules" "Nothing was changed. "
+  # sshd runs this file with /bin/sh, not with the user's shell, and before the gate
+  if [[ -e /etc/ssh/sshrc && -n $(env -i /bin/sh -c 'echo "${BASH_VERSION-}"') ]]; then
+    die "This server has /etc/ssh/sshrc, and its /bin/sh is bash. Together they could let the panel run commands." \
+      "Nothing was changed. Make /bin/sh a link to dash, or move /etc/ssh/sshrc away, then run this again."
+  fi
 
   while read -r _ file; do
     # From the private key, as sshd does: the .pub file next to it may be an old one
@@ -161,7 +166,7 @@ effective_ssh_rules() {
   sshd -T -C "user=$1,host=x,addr=127.0.0.1,laddr=127.0.0.1,lport=22"
 }
 
-# check_not_denied <rules for sidus>
+# check_not_denied <rules for sidus> [what to say first]
 # shortcut: patterns for one address (sidus@192.0.2.1) are not looked at, because we do not know the panel's address
 check_not_denied() {
   local name pattern
@@ -170,7 +175,7 @@ check_not_denied() {
     if [[ $name =~ ^deny(users|groups)$ && sidus == $pattern ]]; then
       if [[ $name == denyusers ]]; then name=DenyUsers; else name=DenyGroups; fi
       die "The SSH configuration of this server refuses the user sidus, because of: $name $pattern" \
-        "Nothing was changed. Change that, then run this again."
+        "${2-}Change that, then run this again."
     fi
   done <<<"$1"
 }
@@ -417,6 +422,7 @@ restrict_ssh() {
   sshd -t || die "sshd does not accept the limits for the panel, for the reason shown above." \
     "Correct that in the SSH configuration, then run this again."
   check_effective_rules "$rules"
+  check_not_denied "$rules" # again: now the user exists, and a "Match Group" can apply
   [[ $(effective_ssh_rules root) == "$others" ]] ||
     die "On this server the limits for the panel would also change how others log in." \
       "Move the Include lines of the SSH configuration before every Match, then run this again."

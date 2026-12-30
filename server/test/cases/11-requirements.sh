@@ -82,6 +82,13 @@ for path in /etc/ssh/sshd_config.d/20-sidus.conf /etc/sudoers.d/sidus /usr/local
   assert_untouched
 done
 
+# sshd runs /etc/ssh/sshrc with /bin/sh before our gate: bash would do what the panel puts in some variables
+echo ":" >/etc/ssh/sshrc
+sh=$(readlink /bin/sh)
+ln -sf bash /bin/sh
+refused "/etc/ssh/sshrc"
+ln -sf "$sh" /bin/sh # accepted again: the installation below works with sshrc in place
+
 # A Docker that is not running is only a warning
 assert_eq 0 "$(status_of install_with "$OK")"
 assert_says "Warning"
