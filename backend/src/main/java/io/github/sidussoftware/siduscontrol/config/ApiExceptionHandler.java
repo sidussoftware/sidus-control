@@ -1,5 +1,6 @@
 package io.github.sidussoftware.siduscontrol.config;
 
+import jakarta.servlet.RequestDispatcher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -22,6 +23,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @Override
   protected ResponseEntity<Object> handleExceptionInternal(
       Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    // Every 5xx passes here. On an error dispatch the container has already logged the exception.
+    if (status.is5xxServerError()
+        && request.getAttribute(RequestDispatcher.ERROR_EXCEPTION, WebRequest.SCOPE_REQUEST)
+            == null) {
+      logger.error("Server error", ex);
+    }
     var response = super.handleExceptionInternal(ex, body, headers, status, request);
     if (response != null
         && response.getBody() instanceof ProblemDetail problem
@@ -39,7 +46,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<Object> unexpected(Exception ex, WebRequest request) {
-    logger.error("Unhandled error", ex);
     var status = HttpStatus.INTERNAL_SERVER_ERROR;
     return handleExceptionInternal(
         ex, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);

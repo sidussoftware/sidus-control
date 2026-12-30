@@ -1,5 +1,6 @@
 package io.github.sidussoftware.siduscontrol.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -9,9 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.RequestDispatcher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -23,9 +30,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+@ExtendWith(OutputCaptureExtension.class)
 class ApiExceptionHandlerTest {
 
   record Named(@NotBlank String name) {}
+
+  public static class Unwritable {
+    public String getName() {
+      throw new IllegalStateException("internal-secret-detail");
+    }
+  }
 
   @RestController
   static class Failing {
@@ -39,6 +53,11 @@ class ApiExceptionHandlerTest {
       throw new IllegalStateException("internal-secret-detail");
     }
 
+    @GetMapping("/unwritable")
+    Unwritable unwritable() {
+      return new Unwritable();
+    }
+
     @GetMapping("/denied")
     void denied() {
       throw new AccessDeniedException("no");
@@ -49,7 +68,7 @@ class ApiExceptionHandlerTest {
   }
 
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new Failing())
+      MockMvcBuilders.standaloneSetup(new Failing(), new ApiErrorController())
           .setControllerAdvice(new ApiExceptionHandler())
           .build();
 
@@ -86,12 +105,27 @@ class ApiExceptionHandlerTest {
     expectProblem(mvc.perform(request), 400, "BAD_REQUEST");
   }
 
-  @Test
-  void unexpectedErrorRevealsNothing() throws Exception {
-    var result = mvc.perform(get("/crash"));
+  // /crash reaches the catch-all, /unwritable one of the handlers inherited from Spring.
+  @ParameterizedTest
+  @ValueSource(strings = {"/crash", "/unwritable"})
+  void serverErrorIsLoggedOnceAndRevealsNothing(String path, CapturedOutput output)
+      throws Exception {
+    var result = mvc.perform(get(path));
 
     expectProblem(result, 500, "INTERNAL_SERVER_ERROR");
     result.andExpect(content().string(not(containsString("internal-secret-detail"))));
+    assertThat(output).containsOnlyOnce("Server error").contains("internal-secret-detail");
+  }
+
+  @Test
+  void errorTheContainerAlreadyLoggedIsNotLoggedAgain(CapturedOutput output) throws Exception {
+    var request =
+        get("/error")
+            .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
+            .requestAttr(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("boom"));
+
+    expectProblem(mvc.perform(request), 500, "INTERNAL_SERVER_ERROR");
+    assertThat(output).doesNotContain("Server error");
   }
 
   // Spring Security answers these; the catch-all must not turn them into a 500.
