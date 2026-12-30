@@ -108,6 +108,13 @@ class SecurityIT extends IntegrationTest {
             header().string("Content-Security-Policy", containsString("default-src 'self'")));
   }
 
+  // The other names under the owner's domain may not have HTTPS.
+  @Test
+  void hstsIsOnlyForThePanel() throws Exception {
+    mvc.perform(get("/").secure(true))
+        .andExpect(header().string("Strict-Transport-Security", "max-age=31536000"));
+  }
+
   @Test
   void thereIsNoDefaultUser() {
     assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();

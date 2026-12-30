@@ -47,7 +47,10 @@ class SecurityConfig {
         .requestCache(AbstractHttpConfigurer::disable)
         // AuthController has its own; the built-in one redirects to a page that does not exist.
         .logout(AbstractHttpConfigurer::disable)
-        .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'")))
+        .headers(h ->
+            h.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
+                // Not a decision for the other names of the owner's domain.
+                .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(false)))
         .build();
   }
 
