@@ -9,15 +9,14 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Talks to the servers with the ssh programs of the system, never through a shell. */
+/**
+ * Talks to the servers with the ssh programs of the system, never through a shell. It logs nothing:
+ * the callers know whether a failure is news.
+ */
 @Component
 public class SshClient {
-
-  private static final Logger log = LoggerFactory.getLogger(SshClient.class);
 
   private static final String CONNECT_SECONDS = "5";
 
@@ -74,10 +73,9 @@ public class SshClient {
       return new HostKey(key.group(1));
     }
     if ((result.output() + result.errors()).contains(" SSH-2.0-")) {
-      throw failure(
-          address, port, Reason.INVALID_RESPONSE, "SSH answers without an ed25519 key", result);
+      throw failure(Reason.INVALID_RESPONSE, "SSH answers without an ed25519 key", result);
     }
-    throw failure(address, port, Reason.UNREACHABLE, "SSH does not answer there", result);
+    throw failure(Reason.UNREACHABLE, "SSH does not answer there", result);
   }
 
   /**
@@ -100,37 +98,33 @@ public class SshClient {
       throw new UncheckedIOException(e);
     }
     if (result.tooMuchOutput()) {
-      throw failure(address, port, Reason.INVALID_RESPONSE, "The answer is too long", result);
+      throw failure(Reason.INVALID_RESPONSE, "The answer is too long", result);
     }
     if (!result.signSeen()) {
-      throw connectionFailure(address, port, result);
+      throw connectionFailure(result);
     }
     // From here on the errors are those of the script, which can write what it wants.
     if (result.timedOut()) {
-      throw failure(
-          address, port, Reason.SCRIPT_FAILED, "The script did not finish in time", result);
+      throw failure(Reason.SCRIPT_FAILED, "The script did not finish in time", result);
     }
     if (result.exitCode() != 0) {
-      throw failure(address, port, Reason.SCRIPT_FAILED, "The script failed", result);
+      throw failure(Reason.SCRIPT_FAILED, "The script failed", result);
     }
     return result.output();
   }
 
-  private static SshException connectionFailure(
-      String address, int port, LimitedProcess.Result result) {
+  private static SshException connectionFailure(LimitedProcess.Result result) {
     if (OTHER_HOST_KEY.matcher(result.errors()).find()) {
-      return failure(
-          address, port, Reason.HOST_KEY_CHANGED, "The server has another host key", result);
+      return failure(Reason.HOST_KEY_CHANGED, "The server has another host key", result);
     }
     if (REFUSED.matcher(result.errors()).find()) {
-      return failure(
-          address, port, Reason.KEY_REJECTED, "SSH answers, but refuses the panel's key", result);
+      return failure(Reason.KEY_REJECTED, "SSH answers, but refuses the panel's key", result);
     }
     String message =
         result.timedOut()
             ? "SSH did not let the panel in within 5 seconds" // also when DNS does not answer
             : "The SSH connection failed";
-    return failure(address, port, Reason.UNREACHABLE, message, result);
+    return failure(Reason.UNREACHABLE, message, result);
   }
 
   private List<String> sshCommand(UUID serverId, String address, int port, Path knownHosts) {
@@ -177,10 +171,8 @@ public class SshClient {
     }
   }
 
-  private static SshException failure(
-      String address, int port, Reason reason, String message, LimitedProcess.Result result) {
-    log.warn("{} port {}: {}: {}", address, port, message, lastWords(result.errors()));
-    return new SshException(reason, message);
+  private static SshException failure(Reason reason, String message, LimitedProcess.Result result) {
+    return new SshException(reason, message, lastWords(result.errors()));
   }
 
   /** The end, where ssh says why it failed. The server can write there too: one line, no codes. */

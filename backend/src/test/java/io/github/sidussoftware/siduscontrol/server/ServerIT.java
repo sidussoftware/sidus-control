@@ -146,7 +146,7 @@ class ServerIT extends IntegrationTest {
     aChangedKeyIsConfirmedAgain(id, printed);
   }
 
-  /** What the collector finds is simulated: it does not exist yet. */
+  /** What the collector finds is simulated here; CollectorIT has the real one. */
   private void aChangedKeyIsConfirmedAgain(String id, String oldFingerprint) throws Exception {
     Object oldKey = row(id).get("host_key");
     TestServer.changeHostKey();

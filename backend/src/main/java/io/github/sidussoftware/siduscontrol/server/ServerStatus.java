@@ -1,7 +1,7 @@
 package io.github.sidussoftware.siduscontrol.server;
 
 /** What the panel knows about a server. */
-enum ServerStatus {
+public enum ServerStatus {
   /** Not read yet: its host key has not been confirmed, or it has just been. */
   PENDING,
   OK,

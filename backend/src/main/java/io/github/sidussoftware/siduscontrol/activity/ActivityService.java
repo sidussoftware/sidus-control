@@ -2,6 +2,7 @@ package io.github.sidussoftware.siduscontrol.activity;
 
 import java.net.InetAddress;
 import java.time.Clock;
+import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +31,10 @@ public class ActivityService {
    */
   public void record(ActivityType type, String detail, String ip) {
     activities.save(new Activity(type, detail, addressOrNull(ip), clock.instant()));
+  }
+
+  public void deleteOlderThan(Instant limit) {
+    activities.deleteOlderThan(limit);
   }
 
   Page<ActivityResponse> list(Pageable page) {

@@ -86,8 +86,9 @@ public final class SampleCalculator {
 
   private static Double rate(long before, long after, double seconds) {
     double rate = (after - before) / seconds;
-    // A compromised server can report an interval so short that the division overflows.
-    return after >= before && Double.isFinite(rate) ? rate : null;
+    // A compromised server can report an interval so short that the rate, or the database's average
+    // of a few of them, overflows.
+    return after >= before && rate <= Long.MAX_VALUE ? rate : null;
   }
 
   private static ContainerReport container(StatusReport report, String containerId) {

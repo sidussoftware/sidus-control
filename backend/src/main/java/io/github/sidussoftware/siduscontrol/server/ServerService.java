@@ -4,18 +4,23 @@ import io.github.sidussoftware.siduscontrol.activity.ActivityService;
 import io.github.sidussoftware.siduscontrol.activity.ActivityType;
 import io.github.sidussoftware.siduscontrol.config.ApiException;
 import io.github.sidussoftware.siduscontrol.config.AppProperties;
+import io.github.sidussoftware.siduscontrol.container.ContainerCount;
+import io.github.sidussoftware.siduscontrol.container.ContainerService;
+import io.github.sidussoftware.siduscontrol.metrics.MetricRepository;
 import io.github.sidussoftware.siduscontrol.ssh.HostKey;
 import io.github.sidussoftware.siduscontrol.ssh.PanelKey;
 import io.github.sidussoftware.siduscontrol.ssh.SshClient;
 import io.github.sidussoftware.siduscontrol.ssh.SshException;
 import io.github.sidussoftware.siduscontrol.status.StatusParser;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +28,8 @@ import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.ErrorResponseException;
 
 /**
- * Adds, changes and removes servers. The calls over SSH are outside transactions, because they can
- * take many seconds.
+ * Shows, adds, changes and removes servers. The calls over SSH are outside transactions, because
+ * they can take many seconds.
  */
 @Service
 class ServerService {
@@ -37,6 +42,8 @@ class ServerService {
   private final PanelKey panelKey;
   private final AppProperties properties;
   private final ActivityService activities;
+  private final MetricRepository metrics;
+  private final ContainerService containers;
   private final TransactionOperations transaction;
   private final Clock clock;
 
@@ -47,6 +54,8 @@ class ServerService {
       PanelKey panelKey,
       AppProperties properties,
       ActivityService activities,
+      MetricRepository metrics,
+      ContainerService containers,
       TransactionOperations transaction,
       Clock clock) {
     this.servers = servers;
@@ -55,8 +64,30 @@ class ServerService {
     this.panelKey = panelKey;
     this.properties = properties;
     this.activities = activities;
+    this.metrics = metrics;
+    this.containers = containers;
     this.transaction = transaction;
     this.clock = clock;
+  }
+
+  /** With the same few queries for any number of servers. */
+  List<ServerView> list() {
+    var current = metrics.latest();
+    var counts = containers.count();
+    return servers.findAll(Sort.by("name")).stream()
+        .map(server ->
+            server.toView(
+                current.get(server.getId()),
+                counts.getOrDefault(server.getId(), ContainerCount.NONE)))
+        .toList();
+  }
+
+  // They are at most a few dozen: one among all costs little more than one alone.
+  ServerView get(UUID id) {
+    return list().stream()
+        .filter(server -> server.id().equals(id))
+        .findFirst()
+        .orElseThrow(ServerService::notFound);
   }
 
   @Transactional
@@ -120,7 +151,7 @@ class ServerService {
         server,
         () -> {
           HostKey key = ssh.scan(server.getAddress(), server.getSshPort());
-          checkAnswer(id, ssh.status(id, server.getAddress(), server.getSshPort(), key));
+          parser.parse(ssh.status(id, server.getAddress(), server.getSshPort(), key));
           return key.fingerprint();
         });
   }
@@ -149,15 +180,6 @@ class ServerService {
         HttpStatus.CONFLICT,
         "FINGERPRINT_MISMATCH",
         "The server does not have the host key that was confirmed");
-  }
-
-  private void checkAnswer(UUID id, String answer) {
-    try {
-      parser.parse(answer);
-    } catch (SshException e) {
-      log.warn("Server {}: {}", id, e.getMessage());
-      throw e;
-    }
   }
 
   private Server find(UUID id) {
@@ -195,6 +217,7 @@ class ServerService {
     try {
       return call.get();
     } catch (SshException e) {
+      log.warn("Server {}: {}", server.getId(), e.logMessage());
       var error = new ApiException(HttpStatus.BAD_GATEWAY, e.reason().name(), e.getMessage());
       // Rootless Docker gives this network to the containers, which cannot reach the server there.
       if (e.reason() == SshException.Reason.UNREACHABLE

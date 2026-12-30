@@ -1,6 +1,9 @@
 package io.github.sidussoftware.siduscontrol.ssh;
 
-/** Why a server's status could not be read. The message is for the owner, and has no raw output. */
+/**
+ * Why a server's status could not be read. The message is for the owner, and has no raw output;
+ * {@link #logMessage} is for the log.
+ */
 public final class SshException extends RuntimeException {
 
   private static final long serialVersionUID = 1L;
@@ -19,10 +22,23 @@ public final class SshException extends RuntimeException {
   }
 
   private final Reason reason;
+  private final String details;
 
   public SshException(Reason reason, String message) {
+    this(reason, message, null);
+  }
+
+  /**
+   * @param details for the log, on one line and without control characters
+   */
+  public SshException(Reason reason, String message, String details) {
     super(message);
     this.reason = reason;
+    this.details = details;
+  }
+
+  public String logMessage() {
+    return details == null ? getMessage() : getMessage() + ": " + details;
   }
 
   public Reason reason() {

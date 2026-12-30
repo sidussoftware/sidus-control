@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.ErrorResponseException;
 
 /** What needs a moment, or an answer, that a real server gives only by chance. */
@@ -46,12 +47,16 @@ class ServerServiceTest {
           null,
           activities,
           null,
+          null,
+          null,
           Clock.systemUTC());
 
   @BeforeEach
   void addServer() {
     var added = new NewServer("web", "10.0.0.5", 22, Role.READ_ONLY, DockerMode.NONE, null, null);
-    when(servers.findById(ID)).thenReturn(Optional.of(new Server(added, Instant.now())));
+    var server = new Server(added, Instant.now());
+    ReflectionTestUtils.setField(server, "id", ID);
+    when(servers.findById(ID)).thenReturn(Optional.of(server));
   }
 
   @Test

@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SampleCalculatorTest {
 
@@ -144,10 +145,11 @@ class SampleCalculatorTest {
     assertThat(sample.diskUsed()).isEqualTo(10);
   }
 
-  @Test
-  void survivesHugeCountersAndATinyInterval() {
+  @ParameterizedTest
+  @ValueSource(doubles = {Double.MIN_VALUE, 1e-280}) // an infinite rate, and one that is not
+  void survivesHugeCountersAndATinyInterval(double uptime) {
     var before = report("boot", 0, 0, 0, 0, 0, container("a", 0L));
-    var after = report("boot", Double.MIN_VALUE, MAX, 0, MAX, 0, container("a", MAX));
+    var after = report("boot", uptime, MAX, 0, MAX, 0, container("a", MAX));
     var sample = SampleCalculator.host(before, after);
     assertThat(sample.cpuPercent()).isEqualTo(100.0);
     assertThat(sample.rxBytesPerSecond()).isNull();
