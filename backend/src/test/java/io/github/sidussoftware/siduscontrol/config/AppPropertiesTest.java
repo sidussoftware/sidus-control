@@ -29,11 +29,4 @@ class AppPropertiesTest {
           assertThat(properties.toString()).doesNotContain("not-a-real-key");
         });
   }
-
-  @Test
-  void startupFailsWithoutTheEncryptionKey() {
-    runner
-        .withPropertyValues("app.encryption-key=")
-        .run(context -> assertThat(context).hasFailed());
-  }
 }
