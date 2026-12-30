@@ -1,0 +1,121 @@
+name: CI
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  test: # this job name is the required check on main
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Backend (format check + tests, Testcontainers uses the runner's Docker)
+        working-directory: backend
+        run: ./mvnw -B verify
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend
+        working-directory: frontend
+        run: npm ci && npm run lint && npm run typecheck && npm test && npm run build
+
+  server:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck (also the two scripts inside the installer)
+        run: |
+          shellcheck -e SC1091 server/sidus-setup.sh server/test/*.sh server/test/cases/*.sh
+          for script in GATE CONTAINERS; do
+            sed -n "/<<'$script'\$/,/^$script\$/p" server/sidus-setup.sh | sed '1d;$d' | shellcheck -
+          done
+
+      - name: Installer tests on ${{ matrix.image }}
+        run: server/test/run.sh ${{ matrix.image }}
+
+  server-real-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        docker: [root, rootless]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Status of real containers, asked over SSH from a container (${{ matrix.docker }} Docker)
+        run: server/test/real-docker.sh ${{ matrix.docker }}
+
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck
+        run: shellcheck install/test.sh
+
+      - name: Image of this checkout
+        run: docker build -f backend/Dockerfile -t ghcr.io/sidussoftware/sidus-control:test .
+
+      - name: Installation, backup and restore with the commands of the guides
+        run: install/test.sh
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck
+        run: shellcheck e2e/run.sh
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Image of this checkout
+        run: docker build -f backend/Dockerfile -t ghcr.io/sidussoftware/sidus-control:test .
+
+      - name: The panel, a server and a browser, from the first access to a server that stops
+        # Stopped before the job is: a job out of time is killed before run.sh can save the logs
+        run: timeout -s INT -k 1m 15m e2e/run.sh
+
+      - name: The page and the logs of the failure, without secrets
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: e2e/results/
+          if-no-files-found: ignore
+          retention-days: 7

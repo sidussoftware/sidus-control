@@ -1,0 +1,106 @@
+# Values come from environment variables; locally also from backend/.env.
+spring:
+  application:
+    name: sidus-control
+  config:
+    import: optional:file:.env[.properties] # local only
+  datasource:
+    # Empty locally: Spring Boot starts compose.yaml and provides the connection.
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USER:}
+    password: ${DATABASE_PASSWORD:}
+  docker:
+    compose:
+      lifecycle-management: start-only # keep the dev database running between restarts
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  task:
+    scheduling:
+      pool:
+        size: 2 # the nightly cleanup must not delay the readings
+  session:
+    timeout: 13h # only removes abandoned sessions: IdleSessionFilter ends them after 12 hours
+    jdbc:
+      initialize-schema: never # a Flyway migration creates the tables
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 65536 # anyone can send a request body, also before the login
+  mvc:
+    formcontent:
+      filter:
+        enabled: false # it reads forms, which nothing uses here, without any limit
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false # there are no uploads: Tomcat would read them into memory, before the login
+  web:
+    locale: en # the interface translates, from the codes
+    locale-resolver: fixed
+  data:
+    web:
+      pageable:
+        serialization-mode: via-dto
+        max-page-size: 100
+
+server:
+  forward-headers-strategy: native # behind an HTTPS proxy
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: true
+        same-site: lax
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  base-url: ${APP_URL:}
+  encryption-key: ${APP_ENCRYPTION_KEY:}
+  ssh-key-dir: ${SSH_KEY_DIR:/data/ssh}
+  panel-addresses: ${PANEL_ADDRESSES:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false # http://localhost
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+# Harmless values so that a fresh clone starts; never use them on a real installation.
+app:
+  base-url: ${APP_URL:http://localhost:5173}
+  encryption-key: ${APP_ENCRYPTION_KEY:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f}
+  ssh-key-dir: ${SSH_KEY_DIR:data/ssh}

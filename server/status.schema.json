@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer of the status command of sidus-gate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scriptVersion", "role", "docker", "appsDir", "hostname", "bootId", "cores", "uptimeSeconds", "cpu",
+    "memory", "disk", "network", "containers", "containersError"],
+  "properties": {
+    "scriptVersion": { "type": "integer", "minimum": 1 },
+    "role": { "enum": ["apps", "read-only"] },
+    "docker": { "enum": ["root", "rootless", "none"] },
+    "appsDir": { "type": ["string", "null"] },
+    "hostname": { "type": "string" },
+    "bootId": { "type": "string" },
+    "cores": { "type": "integer", "minimum": 1 },
+    "uptimeSeconds": { "type": "number", "minimum": 0 },
+    "cpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["totalTicks", "idleTicks"],
+      "properties": {
+        "totalTicks": { "type": "integer", "minimum": 0 },
+        "idleTicks": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["totalBytes", "availableBytes"],
+      "properties": {
+        "totalBytes": { "type": "integer", "minimum": 0 },
+        "availableBytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "disk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["totalBytes", "usedBytes"],
+      "properties": {
+        "totalBytes": { "type": "integer", "minimum": 0 },
+        "usedBytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rxBytes", "txBytes"],
+      "properties": {
+        "rxBytes": { "type": "integer", "minimum": 0 },
+        "txBytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "containers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "project", "service", "image", "state", "health", "exitCode", "restartPolicy",
+          "restartCount", "startedAt", "cpuNanos", "memoryBytes"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "project": { "type": ["string", "null"] },
+          "service": { "type": ["string", "null"] },
+          "image": { "type": "string" },
+          "state": { "type": "string" },
+          "health": { "type": ["string", "null"] },
+          "exitCode": { "type": "integer" },
+          "restartPolicy": { "type": "string" },
+          "restartCount": { "type": "integer", "minimum": 0 },
+          "startedAt": { "type": ["string", "null"] },
+          "cpuNanos": { "type": ["integer", "null"], "minimum": 0 },
+          "memoryBytes": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "containersError": { "enum": [null, "DOCKER_UNREACHABLE"] }
+  },
+  "if": { "properties": { "role": { "const": "read-only" } } },
+  "then": { "properties": { "appsDir": { "type": "null" } } },
+  "else": { "properties": { "appsDir": { "type": "string" } } }
+}

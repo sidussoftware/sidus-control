@@ -1,0 +1,750 @@
+:root {
+  --text: #16181d;
+  --muted: #5b616b;
+  --line: #cfd3d9;
+  --light-line: #e3e5e9;
+  --control-line: #8b919b;
+  --accent: #1b5fbf;
+  --accent-dark: #0f4a96;
+  --problem: #a81f20;
+  --dark: #16181d;
+  --chart-1: #257de0;
+  --chart-2: #ee6b28; /* 3:1 on white */
+
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: var(--text);
+  background: #fff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+pre,
+dl,
+dd {
+  margin: 0;
+}
+
+/* Names and folders come from the servers, as long as they like. */
+body {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Only the page itself moves the focus here, to say where the new content starts. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Frame */
+
+.header {
+  color: #fff;
+  background: var(--dark);
+}
+
+.header-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  max-width: 1184px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px 24px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.header .actions {
+  align-items: center;
+}
+
+.header .actions a {
+  padding: 6px 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.header .actions a:hover,
+.header [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.header .button {
+  border-color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+}
+
+.header :focus-visible {
+  outline-color: #6aabf1;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 36px 24px 48px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
+}
+
+.page-login {
+  gap: 24px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.page-narrow {
+  gap: 32px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* A page title with a line below it */
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.title > .button {
+  align-self: flex-start;
+}
+
+.title-with-action,
+.title-status,
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.title-with-action,
+.card-title {
+  justify-content: space-between;
+}
+
+.back {
+  align-self: flex-start;
+  padding: 6px 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Controls */
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  cursor: pointer;
+}
+
+.button-primary {
+  border-color: var(--accent);
+  font-weight: 500;
+  color: #fff;
+  background: var(--accent);
+}
+
+.button-primary:hover {
+  color: #fff;
+  background: var(--accent-dark);
+}
+
+.button-danger {
+  border-color: var(--problem);
+  font-weight: 500;
+  color: #fff;
+  background: var(--problem);
+}
+
+.button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  background: #f1f2f4;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* With a text next to the button */
+.actions-result {
+  align-items: center;
+}
+
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ranges .button {
+  min-width: 56px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+}
+
+.ranges [aria-pressed='true'] {
+  border-color: var(--dark);
+  color: #fff;
+  background: var(--dark);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label {
+  font-weight: 500;
+}
+
+.field-input {
+  display: flex;
+  gap: 8px;
+}
+
+.field input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+}
+
+.field input[aria-invalid] {
+  border: 2px solid var(--problem);
+}
+
+.field-error {
+  font-weight: 500;
+  color: var(--problem);
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.field-row .field {
+  flex: 1 1 200px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 6px;
+  font-weight: 500;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.choice:has(:disabled) {
+  color: var(--muted);
+}
+
+/* Under the text of its choice */
+.choice-hint {
+  margin: -8px 0 8px 30px;
+}
+
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Only for screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Content */
+
+.status {
+  display: inline-flex;
+  gap: 8px;
+  vertical-align: top; /* on the same line as the text of the other cells */
+}
+
+/* In the middle of the first line, however many there are. */
+.status svg {
+  flex: none;
+  height: 1.45em;
+  stroke: #fff;
+}
+
+.status-problem {
+  font-weight: 500;
+  color: var(--problem);
+}
+
+.status-neutral {
+  color: var(--muted);
+}
+
+.secret {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 6px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
+code,
+.config-line,
+.fingerprint {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.config-line {
+  padding: 18px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: #fff;
+  background: var(--dark);
+}
+
+.fingerprint {
+  font-weight: 600;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px 18px;
+}
+
+dialog {
+  width: min(520px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(22 24 29 / 60%);
+}
+
+dialog code {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The name to type is shown with all its spaces. */
+dialog label {
+  white-space: pre-wrap;
+}
+
+/* Overview */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.card-problem {
+  padding: 23px;
+  border: 2px solid #c92a2b;
+}
+
+.card h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.meter-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card strong,
+.chart-values strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.card.stale strong,
+.stale .chart-values strong {
+  color: var(--muted);
+}
+
+.meter {
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 4px;
+  background: #d9e6f8;
+}
+
+.meter div {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--chart-1);
+}
+
+.stale .meter {
+  background: #e9ebee;
+}
+
+.stale .meter div {
+  background: var(--control-line);
+}
+
+.card-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  font-size: 0.9375rem;
+}
+
+/* At the bottom also when the card next to it has more to say. */
+.card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--light-line);
+  font-size: 0.9375rem;
+}
+
+/* Containers */
+
+table {
+  width: 100%;
+  table-layout: fixed; /* a very long name must not take the room of the other columns */
+  border-spacing: 0;
+  font-size: 0.9375rem;
+}
+
+th,
+td {
+  padding: 13px 16px 13px 0;
+  border-bottom: 1px solid var(--light-line);
+  text-align: left;
+}
+
+th {
+  font-weight: 500;
+}
+
+thead th {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* What to do about a row */
+.note {
+  padding-left: 24px;
+  font-weight: 400;
+}
+
+.column-what {
+  width: 58%;
+}
+
+.column-app {
+  width: 18%;
+}
+
+.column-server,
+.column-version {
+  width: 13%;
+}
+
+.column-name,
+.column-memory {
+  width: 10%;
+}
+
+.column-state {
+  width: 29%;
+}
+
+.column-cpu {
+  width: 7%;
+}
+
+@media (max-width: 800px) {
+  table,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--light-line);
+  }
+
+  tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  tbody tr > * {
+    padding: 3px 0;
+    border: 0;
+  }
+
+  tbody th {
+    font-size: 1rem;
+  }
+
+  td {
+    display: flex;
+    gap: 12px;
+  }
+
+  td::before {
+    flex: 0 0 84px;
+    content: attr(data-label);
+    color: var(--muted);
+  }
+}
+
+/* Charts */
+
+/* A dot at the end of the chart is half outside. */
+.recharts-surface {
+  overflow: visible;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 32px 40px;
+  margin-top: 10px;
+}
+
+.charts[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+figcaption strong {
+  font-weight: 600;
+}
+
+.chart-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.chart-values > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-values strong {
+  font-size: 1.25rem;
+}
+
+.line-key {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 166px;
+  border: 1px solid var(--light-line);
+}
+
+.chart-times {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 44px;
+  overflow-wrap: normal; /* or on a narrow phone "now" breaks before the dates do */
+}
+
+.tooltip {
+  /* It fits next to the pointer. On a phone, the page's sides and the axis take 92px. */
+  max-width: min(232px, calc(100vw - 92px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  background: #fff;
+}
+
+.tooltip p {
+  display: flex;
+  gap: 8px;
+}
+
+.tooltip .line-key {
+  margin-top: 0.6em;
+}

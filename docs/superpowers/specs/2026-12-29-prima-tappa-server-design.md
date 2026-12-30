@@ -105,9 +105,10 @@ L'installatore crea:
 
 | File | A cosa serve |
 |---|---|
-| utente e gruppo `sidus` | Senza password e senza altri gruppi; chiave pubblica del pannello con `restrict` e, se indicato, `from="<indirizzi del pannello>"` (anche più di uno, per via del punto sopra) |
-| `/etc/ssh/sshd_config.d/20-sidus.conf` | `Match User sidus` con `ForceCommand /usr/local/bin/sidus-gate`, senza TTY né tunnel |
-| `/usr/local/bin/sidus-gate` | Accetta solo `status` (confronto esatto), legge `/proc` e `df`, stampa JSON |
+| utente e gruppo `sidus` | Senza password e senza altri gruppi. La sua shell è `sidus-gate`, quindi non se ne può avviare un'altra |
+| `/etc/sidus/.ssh/authorized_keys` | Chiave pubblica del pannello con `restrict`, `command="/usr/local/bin/sidus-gate"` e, se indicato, `from="<indirizzi del pannello>"` (anche più di uno, per via del punto sopra). Con `command=` la chiave resta limitata anche se qualcuno toglie il file di `sshd` qui sotto |
+| `/etc/ssh/sshd_config.d/20-sidus.conf` | `Match User sidus` con `ForceCommand /usr/local/bin/sidus-gate`, senza TTY né tunnel, solo con chiave e solo con quel file di chiavi |
+| `/usr/local/bin/sidus-gate` | Accetta solo `status` (confronto esatto), legge `/proc` e `df`, stampa JSON. Ignora l'ambiente scelto da chi si collega |
 | `/usr/local/bin/sidus-containers` | Legge i container. Non accetta argomenti |
 | `/etc/sudoers.d/sidus` | Permette a `sidus` solo `sidus-containers`, come l'utente di Docker (root o rootless). Assente senza Docker |
 | `/etc/sidus/config` | Ruolo, tipo di Docker e utente, cartella delle app, versione dello script |
@@ -120,6 +121,8 @@ Tutti i file sono di `root` e modificabili solo da root.
   `AllowGroups`. Aggiungerli dove non ci sono bloccherebbe tutti gli altri utenti.
 - Prima di ricaricare SSH: `sshd -t`, poi `sshd -T -C user=sidus` deve mostrare il comando limitato (se il server non
   legge `sshd_config.d`, non lo mostra). Se qualcosa non torna, l'installatore toglie il suo file, spiega il motivo e si ferma.
+- Si ferma anche se le regole del server lascerebbero passare per `sidus` variabili d'ambiente (`AcceptEnv`) diverse da `LANG`
+  e `LC_*`: potrebbero cambiare il comportamento dei programmi avviati.
 - Le regole degli altri utenti devono risultare identiche prima e dopo, salvo l'aggiunta di `sidus`.
 - SSH si ricarica con `systemctl try-reload-or-restart`: le sessioni aperte restano.
 
@@ -195,6 +198,7 @@ la sola media nasconderebbe i picchi. Orari nel fuso del browser.
 | Situazione | Come appare |
 |---|---|
 | Server con due letture fallite di seguito | Rosso, "Non risponde da…" contato dall'ultimo contatto; ultimi valori in grigio con l'orario; container "Sconosciuto" |
+| Nessuna lettura riuscita da più di 3 minuti, senza due fallimenti di seguito (pannello appena riavviato o raccolta ferma) | Rosso, "Non letto da…" contato dall'ultimo contatto, senza dare la colpa al server; ultimi valori in grigio con l'orario; container "Sconosciuto" |
 | Chiave dell'host cambiata | Rosso, "L'identità del server è cambiata". Il pannello smette di collegarsi finché non si riconferma l'impronta |
 | Docker non risponde | Rosso sul server; misure normali |
 | Container `unhealthy`, oppure fermo con riavvio `always`/`unless-stopped`, oppure fermo con uscita diversa da 0 | Rosso, con da quando |
@@ -267,7 +271,7 @@ secondi, con l'orario dell'ultimo aggiornamento sempre visibile.
 - Nel repo pubblico non c'è nessun deploy verso server reali: anche l'installazione di chi lo sviluppa segue la guida.
 - **Documenti pubblici, in inglese:** README, guida d'installazione, guida per aggiungere un server, backup e ripristino,
   dati personali trattati (nome utente e indirizzi IP), `SECURITY.md` con un canale privato per segnalare problemi.
-- **Licenza: da scegliere prima della prima versione.** Senza licenza nessun altro può usarlo legalmente.
+- **Licenza:** AGPL-3.0 (solo la versione 3), scelta dall'utente.
 
 **Se il pannello si spegne.** Non può avvisare della propria morte. La guida consiglia un controllo esterno sul suo indirizzo
 di salute e, per ogni server, un segnale periodico a un servizio come healthchecks.io.

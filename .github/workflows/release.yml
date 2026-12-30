@@ -1,0 +1,145 @@
+name: Release
+
+# Runs when the version in backend/pom.xml changes on main, for example from 0.1.0-SNAPSHOT to 0.1.0. It builds the image, then
+# a DRAFT release with the files that the guides download. A person checks the draft and publishes it: only then do the tag and
+# the downloads exist. It deploys nothing.
+#
+# The same change must bring a "## [X.Y.Z]" section in CHANGELOG.md, which becomes the notes, and the new version in the guides
+# and in install/.env.example (install/test.sh checks these).
+#
+# A failed run, or one of its jobs, can be repeated as long as the release is not published: it replaces the image and the draft.
+# After that, "image" and "release" stop before they change anything. If the cause is in the code, release the next version.
+on:
+  push:
+    branches: [main]
+    paths: [backend/pom.xml]
+
+permissions: {} # each job asks for its own
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }} # empty: nothing to release
+      notes: ${{ steps.version.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # to compare with the version before this push
+
+      - name: Is there a new version?
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          own_version() { grep -A1 '<artifactId>sidus-control</artifactId>' | sed -n 's|.*<version>\(.*\)</version>.*|\1|p'; }
+          nothing() { echo "$1: nothing to release" >>"$GITHUB_STEP_SUMMARY"; exit 0; }
+
+          version=$(own_version <backend/pom.xml)
+          old=$(git show "$BEFORE:backend/pom.xml" 2>/dev/null | own_version || true)
+          if [[ $version == "$old" ]]; then nothing "The version is still $version"; fi
+          if [[ $version == *-SNAPSHOT ]]; then nothing "$version is a development version"; fi
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=backend/pom.xml::The version '$version' is not X.Y.Z"
+            exit 1
+          fi
+          # If GitHub does not answer, the job fails: never take that for "not published"
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | "\(.tag_name) \(.draft)"')
+          if grep -qxF "v$version false" <<<"$releases"; then nothing "v$version is already published"; fi
+
+          notes=$(awk -v head="## [$version]" '/^## \[/ { if (found) exit; found = index($0, head) == 1; next } found' CHANGELOG.md)
+          if [[ -z ${notes//[[:space:]]/} ]]; then
+            echo "::error file=CHANGELOG.md::There is no '## [$version]' section with the release notes"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "notes<<END-OF-NOTES"
+            echo "$notes"
+            echo "END-OF-NOTES"
+          } >>"$GITHUB_OUTPUT"
+
+  image:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # push the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Never replace the image of a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | "\(.tag_name) \(.draft)"')
+          if grep -qxF "$TAG false" <<<"$releases"; then
+            echo "::error::$TAG is already published"
+            exit 1
+          fi
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/sidussoftware/sidus-control:${{ needs.version.outputs.version }}
+
+  release:
+    needs: [version, image] # no image, no release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the draft release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+          NOTES: ${{ needs.version.outputs.notes }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | "\(.tag_name) \(.draft) \(.id)"')
+          if grep -q "^$TAG false " <<<"$releases"; then
+            echo "::error::$TAG is already published"
+            exit 1
+          fi
+
+          mkdir dist
+          cp install/compose.yaml server/sidus-setup.sh dist/
+          cp install/.env.example dist/env.example # GitHub renames files whose name begins with a dot
+          (cd dist && sha256sum sidus-setup.sh >sidus-setup.sh.sha256)
+
+          # The drafts of earlier runs
+          while read -r tag _ id; do
+            if [[ $tag == "$TAG" ]]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; fi
+          done <<<"$releases"
+          gh release create "$TAG" dist/* --draft --target "$GITHUB_SHA" --title "$TAG" --notes "$NOTES"
+          echo "Draft $TAG is ready: check it under Releases, then publish it." >>"$GITHUB_STEP_SUMMARY"
