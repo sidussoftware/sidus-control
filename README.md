@@ -32,5 +32,6 @@ cd frontend && npm ci && npm run dev
 | `backend/`  | `docker compose down -v`                                      | Reset the development database |
 | `frontend/` | `npm run lint && npm run typecheck && npm test && npm run build` | All checks                    |
 | root        | `docker build -f backend/Dockerfile .`                        | Build the image               |
+| root        | `server/test/run.sh ubuntu:24.04`                             | Test the server installer     |
 
 API docs (profile `dev` only): <http://localhost:8080/swagger-ui.html>
