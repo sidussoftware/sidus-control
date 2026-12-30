@@ -4,9 +4,9 @@ A self-hosted panel that shows the state of your Linux servers and their contain
 
 ![The overview: two servers with CPU, RAM, disk and network, and the list of their containers, one of which is failing its health check](docs/overview.png)
 
-**Status:** first stage, and not released yet, so the images and downloads of the guides do not exist yet. The
-panel only reads: it shows the state of the servers with 30 days of history, and their containers. It does not
-install, update or restart anything, and sends no alerts. Those are the next stages.
+**Status:** first release, still young. The panel only reads: it shows the state of the servers with 30 days of
+history, and their containers. It does not install, update or restart anything, and sends no alerts. Those are the
+next stages.
 
 ## How it works
 
