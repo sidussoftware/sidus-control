@@ -2,6 +2,7 @@ package io.github.sidussoftware.siduscontrol;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -10,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -41,21 +44,32 @@ class SecurityIT extends IntegrationTest {
     mvc.perform(get("/")).andExpect(cookie().httpOnly("XSRF-TOKEN", false));
   }
 
-  @Test
-  void appRoutesServeTheSpa() throws Exception {
-    mvc.perform(get("/servers/123")).andExpect(forwardedUrl("/index.html"));
+  @ParameterizedTest
+  @ValueSource(strings = {"/servers", "/servers/123", "/servers/123/edit", "/a/b/c/d"})
+  void appRoutesOfAnyDepthServeTheSpa(String path) throws Exception {
+    mvc.perform(get(path)).andExpect(forwardedUrl("/index.html"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/assets/missing.js",
+        "/assets/missing",
+        "/servers/123/missing.js",
+        "/v3/api-docs"
+      })
+  void missingFilesAndDisabledApiDocsAreNotFound(String path) throws Exception {
+    mvc.perform(get(path)).andExpect(status().isNotFound()).andExpect(forwardedUrl(null));
   }
 
   @Test
-  void filesAreNotReplacedByTheSpa() throws Exception {
-    mvc.perform(get("/assets/index.js"))
+  void unknownApiPathIsNeverTheSpa() throws Exception {
+    mvc.perform(get("/api/v1/servers/123/edit"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(forwardedUrl(null));
+    mvc.perform(get("/api/v1/servers/123/edit").with(user("owner")))
         .andExpect(status().isNotFound())
         .andExpect(forwardedUrl(null));
-  }
-
-  @Test
-  void apiDocsAreOffOutsideDev() throws Exception {
-    mvc.perform(get("/v3/api-docs")).andExpect(forwardedUrl("/index.html"));
   }
 
   @Test
