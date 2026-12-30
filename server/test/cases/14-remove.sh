@@ -9,8 +9,18 @@ assert_says "not installed"
 assert_eq 0 "$(status_of install_with "$OK")"
 echo data >/srv/apps/file
 runuser -u sidus -- sleep 300 & # like a panel connected at this moment
+# A process of a container, whose user has the same number as sidus: it has another root folder
+mkdir /tmp/jail
+mount -t tmpfs none /tmp/jail
+mkdir /tmp/jail/usr
+mount --rbind /usr /tmp/jail/usr
+for folder in bin lib lib64; do ln -s "usr/$folder" "/tmp/jail/$folder"; done
+chroot --userspec="$(id -u sidus):$(id -g sidus)" /tmp/jail /usr/bin/sleep 300 &
+contained=$!
 sleep 1
 assert_eq 0 "$(status_of /usr/local/sbin/sidus-setup --remove)"
+kill -0 "$contained" || fail "--remove stopped a process of a container"
+kill "$contained"
 assert_says /srv/apps
 assert_eq data "$(cat /srv/apps/file)"
 rm -r /srv/apps

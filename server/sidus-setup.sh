@@ -655,6 +655,16 @@ install_all() {
   stopped_halfway=''
 }
 
+# Containers often have a user with the same number as sidus: we stop only the processes that have the root folder
+# of this server, which are also the only ones that keep userdel from removing the user
+stop_sidus_processes() {
+  local pid stopped=''
+  for pid in $(pgrep -u sidus); do
+    if [[ /proc/$pid/root -ef / ]] && kill -KILL "$pid"; then stopped=yes; fi
+  done
+  if [[ -n $stopped ]]; then sleep 1; fi
+}
+
 remove_all() {
   local apps_dir='' file our_dir='' ours=()
   refuse_other_sidus_user
@@ -674,7 +684,7 @@ remove_all() {
   # First, so that the panel cannot log in again
   if [[ -n $our_dir ]]; then rm -rf "$CONFIG_DIR/.ssh"; fi
   if is_our_user; then
-    if pkill -KILL -u sidus; then sleep 1; fi
+    stop_sidus_processes
     userdel sidus
   fi
   rm -f "${ours[@]}"
