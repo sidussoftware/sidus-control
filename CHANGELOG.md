@@ -6,6 +6,8 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 First stage: servers and containers, read only.
 
 ### Added
