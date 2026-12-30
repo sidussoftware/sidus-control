@@ -60,7 +60,8 @@ set_up_rootless() {
   uid=$(id -u "$user")
   loginctl enable-linger "$user"
   systemctl start "user@$uid"
-  rootless=(runuser -u "$user" -- env "HOME=/home/$user" "XDG_RUNTIME_DIR=/run/user/$uid"
+  # A clean environment: the one of who runs this script can point to folders that the new user cannot use
+  rootless=(runuser -u "$user" -- env -i "PATH=$PATH" "USER=$user" "HOME=/home/$user" "XDG_RUNTIME_DIR=/run/user/$uid"
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "DOCKER_HOST=unix:///run/user/$uid/docker.sock")
   "${rootless[@]}" dockerd-rootless-setuptool.sh install
   d() { "${rootless[@]}" docker "$@"; }
