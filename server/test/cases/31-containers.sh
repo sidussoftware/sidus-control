@@ -7,6 +7,24 @@ assert_eq 0 "$(status_of install_with "$OK")"
 # No Docker: the measures of the server arrive the same
 assert_unreachable "$(status)"
 
+# A sidus-containers that never ends: the gate cannot signal it, but does not wait for it
+cp -p /usr/local/bin/sidus-containers /tmp/sidus-containers
+printf '%s\n' '#!/bin/sh' "trap '' TERM" 'sleep 25' >/usr/local/bin/sidus-containers
+read -r before _ </proc/uptime
+start=$SECONDS
+out=$(ssh_as_panel status) || fail "the panel cannot run status"
+((SECONDS - start <= 16)) || fail "status took $((SECONDS - start)) s"
+assert_unreachable "$out"
+# The clock of the server is read before the containers
+assert_json ".uptimeSeconds - $before < 3" "$out"
+pkill -x -f 'sleep 25'
+cp -p /tmp/sidus-containers /usr/local/bin/sidus-containers
+
+fake_docker empty
+out=$(status)
+assert_valid "$out"
+assert_json '.containers == [] and .containersError == null' "$out"
+
 fake_docker
 out=$(status)
 assert_valid "$out"
@@ -27,6 +45,20 @@ one plain '.health == null and .project == null and .service == null and .restar
 assert_json '.containers[] | select(.state == "created") | .name == "we\"ird $(id) `id` \\n nàme"
   and .project == "pro\"ject" and .service == "é" and .startedAt == null and .cpuNanos == null' "$out"
 
+# Stopped between the list and the details: the statistics are not of a running container
+fake_docker just-stopped
+out=$(status)
+one kutt-worker-1 '.state == "exited" and .cpuNanos == null and .memoryBytes == null'
+one kutt-cron-1 '.cpuNanos == null and .memoryBytes == null'
+
+# Each counter is there or not on its own; one that has just stopped has none
+fake_docker partial
+out=$(status)
+assert_valid "$out"
+one kutt-app-1 '.cpuNanos == 123456789012 and .memoryBytes == null'
+one kutt-db-1 '.cpuNanos == null and .memoryBytes == 20000000'
+one plain '.cpuNanos == null and .memoryBytes == null'
+
 # Removed between the list and the details: left out. Between the details and the statistics: no counters
 fake_docker gone
 out=$(status)
@@ -44,7 +76,7 @@ one kutt-app-1 '.cpuNanos == null and .memoryBytes == null'
 one kutt-db-1 '.cpuNanos == 5000'
 
 # A list that cannot be complete is not given at all
-for mode in broken garbage bad-id; do
+for mode in broken garbage bad-id bad-id-newline; do
   fake_docker $mode
   assert_unreachable "$(status)"
 done

@@ -46,6 +46,20 @@ done
 assert_json '.network == {rxBytes: 300, txBytes: 30}' "$(status)"
 umount /sys/class/net
 
+# No route, a route that leads nowhere, an interface that has just gone: no counters, and the rest arrives
+no_network() {
+  out=$(status) || fail "status fails $1"
+  assert_valid "$out"
+  assert_json '.network == {rxBytes: 0, txBytes: 0}' "$out"
+}
+mount -t tmpfs none /sys/class/net
+no_network "with an interface that has gone"
+umount /sys/class/net
+ip route del default
+no_network "without a route"
+ip route add unreachable default
+no_network "with an unreachable route"
+
 # The configuration is read, never executed
 cp /etc/sidus/config /tmp/config
 # shellcheck disable=SC2016 # it must reach the file as it is

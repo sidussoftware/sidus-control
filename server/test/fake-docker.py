@@ -1,6 +1,7 @@
 """A fake Docker API on a Unix socket, for the tests of status. Usage: fake-docker.py <socket> [mode…]
 
-Modes: hang (never answers), hang-stats, slow (4.5 s for each answer), gone (one container is removed after the list),
+Modes: empty (no containers), just-stopped (the list says that all run), partial (statistics with holes),
+bad-id-newline, hang (never answers), hang-stats, slow (4.5 s for each answer), gone (one container is removed after the list),
 gone-stats (one is removed after its details), broken (the details fail), garbage (the details have the wrong types),
 bad-id, many (60 containers). The answers have the shape of the real ones, with secrets where Docker keeps them.
 """
@@ -51,11 +52,14 @@ CGROUP_V2 = stats(123456789012, 50_000_000, {"anon": 1, "inactive_file": 8_000_0
 # cgroup v1 has both, and only the total counts
 CGROUP_V1 = stats(5000, 30_000_000, {"inactive_file": 1, "total_inactive_file": 10_000_000})
 
+# A stopped container answers like this: zeros and no memory
+NO_STATS = {"cpu_stats": {"cpu_usage": {"total_usage": 0}}, "memory_stats": {}}
+
 CONTAINERS = [
     container(1, "kutt-app-1", health="healthy", stats=CGROUP_V2),
     container(2, "kutt-db-1", service="db", stats=CGROUP_V1),
-    container(3, "kutt-worker-1", state="exited", health="unhealthy", exit_code=137, service="worker"),
-    container(4, "kutt-cron-1", state="restarting", exit_code=1, restarts=7, policy="always", service="cron"),
+    container(3, "kutt-worker-1", state="exited", health="unhealthy", exit_code=137, service="worker", stats=CGROUP_V2),
+    container(4, "kutt-cron-1", state="restarting", exit_code=1, restarts=7, policy="always", service="cron", stats=CGROUP_V2),
     container(5, "plain", health="none", policy="", project=None, stats=CGROUP_V2),
     container(6, 'we"ird $(id) `id` \\n nàme', state="created", policy="no", started="0001-01-01T00:00:00Z",
               project='pro"ject', service="é"),
@@ -63,8 +67,13 @@ CONTAINERS = [
 if "many" in MODES:
     CONTAINERS = [container(n, f"app-{n}", health="healthy", stats=CGROUP_V2) for n in range(1, 61)]
 
-# The stopped ones answer like Docker: zeros and no memory
-NO_STATS = {"cpu_stats": {"cpu_usage": {"total_usage": 0}}, "memory_stats": {}}
+if "empty" in MODES:
+    CONTAINERS = []
+if "partial" in MODES:
+    # app-1 has no memory, db-1 no CPU, plain has just stopped
+    CONTAINERS[0]["stats"] = {"cpu_stats": CGROUP_V2["cpu_stats"], "memory_stats": {}}
+    CONTAINERS[1]["stats"] = {"memory_stats": CGROUP_V1["memory_stats"]}
+    CONTAINERS[4]["stats"] = NO_STATS
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -74,14 +83,19 @@ class Handler(BaseHTTPRequestHandler):
         if "slow" in MODES:
             time.sleep(4.5)
         if self.path == "/containers/json?all=1":
-            entries = [{"Id": c["details"]["Id"], "State": c["details"]["State"]["Status"], "Command": SECRET,
+            entries = [{"Id": c["details"]["Id"], "Command": SECRET,
+                        "State": "running" if "just-stopped" in MODES else c["details"]["State"]["Status"],
                         "Labels": c["details"]["Config"]["Labels"], "Mounts": c["details"]["Mounts"]}
                        for c in CONTAINERS]
             if "bad-id" in MODES:
                 entries[0]["Id"] = "../" + SECRET
+            if "bad-id-newline" in MODES:
+                entries[0]["Id"] = "0" * 63 + "\n"
             return self.answer(200, entries)
         _, _, number, what = self.path.split("?")[0].split("/")
-        found = next(c for c in CONTAINERS if c["details"]["Id"] == number)
+        found = next((c for c in CONTAINERS if c["details"]["Id"] == number), None)
+        if not found:
+            return self.answer(404, {"message": "No such container: " + number})
         name = found["details"]["Name"]
         if (what == "json" and "gone" in MODES and name == "/kutt-worker-1") or (
                 what == "stats" and "gone-stats" in MODES and name == "/kutt-app-1"):

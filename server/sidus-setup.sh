@@ -69,19 +69,20 @@ while IFS='=' read -r name value; do
   case $name in SCRIPT_VERSION | ROLE | DOCKER | DOCKER_USER | APPS_DIR) config[$name]=$value ;; esac
 done </etc/sidus/config
 
-# The containers first: they can take seconds, and the clock and counters of the host are read after them
+# The panel divides the difference of the CPU counters by that of the uptime, so these two are read together, and
+# before the containers: a slow one must not move the moment of this reading against that of the others
+read -r uptime _ </proc/uptime
+read -r _ user nice system idle iowait irq softirq steal _ </proc/stat
+
 containers='{"containers":[],"containersError":null}'
 if [[ ${config[DOCKER]} != none ]]; then
   run_as=()
   if [[ ${config[DOCKER]} == rootless ]]; then run_as=(-u "${config[DOCKER_USER]}"); fi
-  # sidus-containers stops itself after 12 s; this is for a sudo that hangs
-  containers=$(timeout -k 1 14 sudo -n "${run_as[@]}" /usr/local/bin/sidus-containers) ||
+  # sidus-containers stops itself after 12 s. If it or sudo hangs all the same, we stop waiting: we cannot signal
+  # a process of another user, so there is no timeout command here. Its errors would keep the SSH connection open.
+  IFS= read -r -t 14 containers < <(exec sudo -n "${run_as[@]}" /usr/local/bin/sidus-containers </dev/null 2>/dev/null) ||
     containers='{"containers":[],"containersError":"DOCKER_UNREACHABLE"}'
 fi
-
-# The panel divides the difference of the CPU counters by that of the uptime, so these two are read together
-read -r uptime _ </proc/uptime
-read -r _ user nice system idle iowait irq softirq steal _ </proc/stat
 
 read -r memory_total memory_available < <(awk '/^MemTotal:/ {t = $2} /^MemAvailable:/ {a = $2}
   END {printf "%.0f %.0f\n", t * 1024, a * 1024}' /proc/meminfo)
@@ -93,7 +94,8 @@ for path in /sys/class/net/*; do
   if [[ -e $path/device ]]; then interfaces+=("${path##*/}"); fi
 done
 if ((${#interfaces[@]} == 0)); then
-  route=$(awk '$2 == "00000000" && $8 == "00000000" {print $7, $1}' /proc/net/route | sort -n | awk 'NR == 1 {print $2}')
+  # An unreachable or blackhole route has the interface "*"
+  route=$(awk '$1 != "*" && $2 == "00000000" && $8 == "00000000" {print $7, $1}' /proc/net/route | sort -n | awk 'NR == 1 {print $2}')
   if [[ -z $route ]]; then # IPv6 only
     route=$(awk '$1 ~ /^0+$/ && $2 == "00" && $10 != "lo" {print $10; exit}' /proc/net/ipv6_route 2>/dev/null) || route=''
   fi
@@ -101,10 +103,12 @@ if ((${#interfaces[@]} == 0)); then
 fi
 rx=0 tx=0
 for name in "${interfaces[@]}"; do
-  read -r bytes <"/sys/class/net/$name/statistics/rx_bytes"
-  rx=$((rx + bytes))
-  read -r bytes <"/sys/class/net/$name/statistics/tx_bytes"
-  tx=$((tx + bytes))
+  # An interface can disappear at any moment, as those of containers do
+  if { read -r received <"/sys/class/net/$name/statistics/rx_bytes" &&
+    read -r sent <"/sys/class/net/$name/statistics/tx_bytes"; } 2>/dev/null; then
+    rx=$((rx + received))
+    tx=$((tx + sent))
+  fi
 done
 
 # The containers go to jq on its input, not on its command line, which other users can see
@@ -153,11 +157,12 @@ read_container() {
   {
     docker_get "containers/$1/json"
     if [[ $2 == true ]]; then
-      # Nothing comes out if the container has stopped in the meantime
-      docker_get "containers/$1/stats?stream=false&one-shot=true" | jq -nc 'input | .memory_stats as $memory | if $memory.usage == null then empty else {
-          cpuNanos: .cpu_stats.cpu_usage.total_usage,
-          memoryBytes: ([$memory.usage - ($memory.stats.total_inactive_file // $memory.stats.inactive_file // 0), 0] | max)
-        } end' || true
+      # A container that has stopped in the meantime answers with a CPU time of 0 and no memory
+      docker_get "containers/$1/stats?stream=false&one-shot=true" | jq -nc 'input | .memory_stats as $memory | {
+          cpuNanos: (.cpu_stats.cpu_usage.total_usage | if . == 0 then null else . end),
+          memoryBytes: (if $memory.usage == null then null
+            else [$memory.usage - ($memory.stats.total_inactive_file // $memory.stats.inactive_file // 0), 0] | max end)
+        }' || true
     fi
   } | jq -nc '[inputs] as [$details, $code, $stats]
       | if $code == 404 then empty # removed after the list
@@ -185,12 +190,12 @@ read_container() {
         end'
 }
 
-# All containers at once, so that their counters are read close to those of the host
+# All containers at once, so that it takes little time and their counters are read close to each other
 collect() {
   local list id running pid failed='' pids=()
   list=$(docker_get 'containers/json?all=1' | jq -nr 'input as $list | input as $code
       | if $code != 200 then error("no list") else $list[] end
-      | if (.Id | length) == 64 and (.Id | test("^[0-9a-f]+$")) then "\(.Id) \(.State == "running")" else error("bad id") end')
+      | if .Id | test("\\A[0-9a-f]{64}\\z") then "\(.Id) \(.State == "running")" else error("bad id") end')
   while read -r id running; do
     if [[ -z $id ]]; then continue; fi
     read_container "$id" "$running" >"$folder/$id" &
@@ -200,6 +205,7 @@ collect() {
     wait "$pid" || failed=yes
   done
   [[ -z $failed ]] # never a list with holes, which would look complete
+  shopt -s nullglob # no container, no file
   cat /dev/null "$folder"/* | jq -cs '{containers: ., containersError: null}'
 }
 
@@ -275,6 +281,7 @@ check_ssh() {
   [[ -d ${SSH_RULES%/*} ]] || explain_include
   check_not_denied "$rules" "Nothing was changed. "
   # sshd runs this file with /bin/sh, not with the user's shell, and before the gate
+  # shellcheck disable=SC2016 # /bin/sh must expand BASH_VERSION, not this shell
   if [[ -e /etc/ssh/sshrc && -n $(env -i /bin/sh -c 'echo "${BASH_VERSION-}"') ]]; then
     die "This server has /etc/ssh/sshrc, and its /bin/sh is bash. Together they could let the panel run commands." \
       "Nothing was changed. Make /bin/sh a link to dash, or move /etc/ssh/sshrc away, then run this again."
