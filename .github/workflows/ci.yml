@@ -54,3 +54,18 @@ jobs:
 
       - name: Installer tests on ${{ matrix.image }}
         run: server/test/run.sh ${{ matrix.image }}
+
+  server-real-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        docker: [root, rootless]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Status of real containers, asked over SSH from a container (${{ matrix.docker }} Docker)
+        run: server/test/real-docker.sh ${{ matrix.docker }}

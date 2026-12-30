@@ -2,7 +2,8 @@
 # Helpers for the cases, which run as root inside a disposable container.
 set -u
 
-SETUP=/server/sidus-setup.sh
+SERVER=${SERVER:-/server} # where the server folder is; only real-docker.sh changes it
+SETUP=$SERVER/sidus-setup.sh
 OUTPUT=/tmp/output
 
 # A real key pair, so that the cases can also log in with it.
@@ -125,7 +126,7 @@ status() {
 
 # assert_valid <answer of status>
 assert_valid() {
-  jq -e --slurpfile schema /server/status.schema.json -f /server/test/validate.jq <<<"$1" >/dev/null ||
+  jq -e --slurpfile schema "$SERVER/status.schema.json" -f "$SERVER/test/validate.jq" <<<"$1" >/dev/null ||
     fail "not valid for status.schema.json: $1"
 }
 
