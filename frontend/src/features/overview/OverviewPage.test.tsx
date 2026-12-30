@@ -183,7 +183,7 @@ it.each([
   expect(text(apps)).toMatch(/Valori del|Values from/)
   expect(text(rows()[0])).toContain(why)
   expect(document.body.textContent).not.toMatch(
-    /non risponde|irraggiungibile|answering|cannot be reached/,
+    /non risponde|raggiungibil|answering|cannot be reached|reachable/,
   )
 })
 

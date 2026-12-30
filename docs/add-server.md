@@ -176,6 +176,15 @@ port and the firewalls, also the one of your provider.
 - Containers usually have no IPv6. If the server has only an IPv6 address, first turn on [IPv6 in
   Docker](https://docs.docker.com/engine/daemon/ipv6/) for the network of the panel.
 
+### No recent reading
+
+The panel has not read the server for more than 3 minutes, and does not know whether the server or the panel is the
+cause. The values that you see are old.
+
+- If you have just started the panel again, wait a minute: it reads all the servers by itself.
+- If the message stays, look at the log of the panel, in its folder: `docker compose logs app --tail 50`. If it does not
+  say why, start the panel again with `docker compose restart app`.
+
 ### If the panel runs in rootless Docker, it cannot reach addresses that start with 10.0.2
 
 Rootless Docker uses the network `10.0.2.0/24` for itself. Use another address of the server, for example its public one

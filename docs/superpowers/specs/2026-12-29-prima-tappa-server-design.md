@@ -198,6 +198,7 @@ la sola media nasconderebbe i picchi. Orari nel fuso del browser.
 | Situazione | Come appare |
 |---|---|
 | Server con due letture fallite di seguito | Rosso, "Non risponde da…" contato dall'ultimo contatto; ultimi valori in grigio con l'orario; container "Sconosciuto" |
+| Nessuna lettura riuscita da più di 3 minuti, senza due fallimenti di seguito (pannello appena riavviato o raccolta ferma) | Rosso, "Non letto da…" contato dall'ultimo contatto, senza dare la colpa al server; ultimi valori in grigio con l'orario; container "Sconosciuto" |
 | Chiave dell'host cambiata | Rosso, "L'identità del server è cambiata". Il pannello smette di collegarsi finché non si riconferma l'impronta |
 | Docker non risponde | Rosso sul server; misure normali |
 | Container `unhealthy`, oppure fermo con riavvio `always`/`unless-stopped`, oppure fermo con uscita diversa da 0 | Rosso, con da quando |

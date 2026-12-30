@@ -6,6 +6,7 @@ import { LastUpdate } from '../../components/LastUpdate'
 import { usePageTitle } from '../../components/usePageTitle'
 import { ContainerTable } from './ContainerTable'
 import { headline } from './headline'
+import { isNotRead } from './isNotRead'
 import { ServerCard } from './ServerCard'
 
 export function OverviewPage() {
@@ -39,9 +40,11 @@ export function OverviewPage() {
         <div className="title">
           <h1 aria-live="polite">{title}</h1>
           <LastUpdate queries={[servers, containers]}>
-            {servers.data.length > 0
-              ? t('overview.reachable', { count: reachable, total: servers.data.length })
-              : t('overview.invitation')}
+            {servers.data.length === 0
+              ? t('overview.invitation')
+              : // Without recent readings nobody knows how many there are.
+                !servers.data.some(isNotRead) &&
+                t('overview.reachable', { count: reachable, total: servers.data.length })}
           </LastUpdate>
         </div>
         <Link to="/servers/new" className="button button-primary">
