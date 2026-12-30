@@ -22,7 +22,7 @@ assert_eq "" "$(find / -xdev \( -user sidus -o -group sidus \) -not -path '/proc
 assert_eq "" "$(find /etc /usr/local -name '.sidus.*')"
 cmp "$SETUP" /usr/local/sbin/sidus-setup || fail "the copy of the installer is different"
 
-assert_eq "SCRIPT_VERSION=1
+assert_eq "SCRIPT_VERSION=2
 ROLE=apps
 DOCKER=root
 DOCKER_USER=

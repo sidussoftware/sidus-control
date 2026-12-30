@@ -15,7 +15,7 @@ umask 022
 export LC_ALL=C # so that [a-z] in the checks means these 26 letters only
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-SCRIPT_VERSION=1
+SCRIPT_VERSION=2
 CONFIG_DIR=/etc/sidus # also the home of the sidus user: this is how we recognise the user as ours
 SUDOERS=/etc/sudoers.d/sidus
 GATE=/usr/local/bin/sidus-gate
@@ -88,7 +88,8 @@ fi
 
 read -r memory_total memory_available < <(awk '/^MemTotal:/ {t = $2} /^MemAvailable:/ {a = $2}
   END {printf "%.0f %.0f\n", t * 1024, a * 1024}' /proc/meminfo)
-read -r disk_total disk_used < <(df -B1 --output=size,used / | tail -n 1)
+# The space reserved for root is left out of the total, as in the percentage of df: programs cannot write there
+read -r disk_used disk_available < <(df -B1 --output=used,avail / | tail -n 1)
 
 # The physical interfaces; where there is none, as in some virtual machines, the one of the default route
 interfaces=()
@@ -120,7 +121,7 @@ printf '%s\n' "$containers" | jq -c \
   --arg bootId "$(</proc/sys/kernel/random/boot_id)" --argjson cores "$(nproc)" --argjson uptimeSeconds "$uptime" \
   --argjson totalTicks "$((user + nice + system + idle + iowait + irq + softirq + steal))" \
   --argjson idleTicks "$((idle + iowait))" --argjson memoryTotal "$memory_total" \
-  --argjson memoryAvailable "$memory_available" --argjson diskTotal "$disk_total" --argjson diskUsed "$disk_used" \
+  --argjson memoryAvailable "$memory_available" --argjson diskTotal "$((disk_used + disk_available))" --argjson diskUsed "$disk_used" \
   --argjson rxBytes "$rx" --argjson txBytes "$tx" \
   '{$scriptVersion, $role, $docker, appsDir: (if $role == "apps" then $appsDir else null end),
     $hostname, $bootId, $cores, $uptimeSeconds,

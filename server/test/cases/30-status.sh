@@ -6,7 +6,7 @@ assert_eq 0 "$(status_of install_with "sidus1 key=$KEY role=read-only docker=non
 
 out=$(ssh_as_panel status) || fail "the panel cannot run status"
 assert_valid "$out"
-assert_json '.scriptVersion == 1 and .role == "read-only" and .docker == "none" and .appsDir == null
+assert_json '.scriptVersion == 2 and .role == "read-only" and .docker == "none" and .appsDir == null
   and .containers == [] and .containersError == null' "$out"
 
 meminfo() { echo $(($(awk -v key="$1:" '$1 == key {print $2}' /proc/meminfo) * 1024)); }
@@ -15,9 +15,10 @@ assert_eq "$(</proc/sys/kernel/random/boot_id)" "$(jq -r .bootId <<<"$out")"
 assert_eq "$(nproc)" "$(jq .cores <<<"$out")"
 assert_eq "$(meminfo MemTotal)" "$(jq .memory.totalBytes <<<"$out")"
 assert_json '.memory.availableBytes > 0 and .memory.availableBytes < .memory.totalBytes' "$out"
-read -r size used < <(df -B1 --output=size,used / | tail -n 1)
-assert_eq "$size" "$(jq .disk.totalBytes <<<"$out")"
-assert_json ".disk.usedBytes - $used | fabs < 50000000" "$out"
+# As in df, the space reserved for root is left out of the total
+read -r used available < <(df -B1 --output=used,avail / | tail -n 1)
+assert_json "(.disk.usedBytes - $used | fabs < 50000000)
+  and (.disk.totalBytes - $used - $available | fabs < 50000000)" "$out"
 
 # The clock and the CPU counters go on together
 sleep 1

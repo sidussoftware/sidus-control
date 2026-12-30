@@ -38,7 +38,7 @@ NEW_KEY=$(cut -d' ' -f2 /tmp/new-key.pub)
 assert_eq 0 "$(status_of install_with "sidus1 key=$NEW_KEY role=read-only docker=none")"
 assert_eq "restrict,command=\"/usr/local/bin/sidus-gate\" ssh-ed25519 $NEW_KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
 assert_fails test -e /etc/sudoers.d/sidus
-assert_eq "SCRIPT_VERSION=1
+assert_eq "SCRIPT_VERSION=2
 ROLE=read-only
 DOCKER=none
 DOCKER_USER=

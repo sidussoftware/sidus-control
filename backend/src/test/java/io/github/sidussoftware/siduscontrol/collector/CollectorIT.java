@@ -69,7 +69,7 @@ class CollectorIT extends IntegrationTest {
         (ObjectNode)
             json.readTree(
                 """
-                {"scriptVersion": 1, "role": "apps", "docker": "root", "appsDir": "/srv/apps",
+                {"scriptVersion": 2, "role": "apps", "docker": "root", "appsDir": "/srv/apps",
                  "hostname": "host-1", "bootId": "boot", "cores": 2, "uptimeSeconds": 0,
                  "memory": {"totalBytes": 4000, "availableBytes": 1000},
                  "disk": {"totalBytes": 9000, "usedBytes": 3000},
@@ -661,7 +661,7 @@ class CollectorIT extends IntegrationTest {
   void anOldScriptIsReported() throws Exception {
     var web = server("web");
     round();
-    db.sql("UPDATE servers SET script_version = 0").update();
+    db.sql("UPDATE servers SET script_version = 1").update();
     assertThat(web.view().get("scriptOutdated").asBoolean()).isTrue();
   }
 
