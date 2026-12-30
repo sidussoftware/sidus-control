@@ -1,6 +1,7 @@
 package io.github.sidussoftware.siduscontrol.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -13,6 +14,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import io.github.sidussoftware.siduscontrol.IntegrationTest;
 import io.github.sidussoftware.siduscontrol.TestServer;
+import io.github.sidussoftware.siduscontrol.ssh.HostKey;
+import io.github.sidussoftware.siduscontrol.ssh.PanelKey;
+import io.github.sidussoftware.siduscontrol.ssh.SshClient;
+import io.github.sidussoftware.siduscontrol.ssh.SshException;
+import io.github.sidussoftware.siduscontrol.status.DockerMode;
+import io.github.sidussoftware.siduscontrol.status.Role;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,6 +45,8 @@ class ServerIT extends IntegrationTest {
   @Autowired private JdbcClient db;
   @Autowired private JsonMapper json;
   @Autowired private ServerRepository servers;
+  @Autowired private SshClient ssh;
+  @Autowired private PanelKey panelKey;
 
   @BeforeEach
   void removeServers() {
@@ -120,7 +129,8 @@ class ServerIT extends IntegrationTest {
     String id = read(added, "$.id");
     added.andExpect(header().string("Location", SERVERS + "/" + id));
 
-    // The installer has not run yet.
+    // The installer has not run yet, at least not with this panel's key.
+    TestServer.run("rm -f /etc/sidus/.ssh/authorized_keys");
     expectError(probe(id), 502, "KEY_REJECTED");
 
     String printed = TestServer.install(read(added, "$.configLine"));
@@ -174,6 +184,44 @@ class ServerIT extends IntegrationTest {
     assertThat(servers.confirmHostKey(uuid, "10.0.0.5", 23, "key", clock.instant())).isZero();
 
     assertThat(row(id)).containsEntry("host_key", null);
+  }
+
+  @Test
+  void theKeyIsNotConfirmedWithoutItsActivity() throws Exception {
+    String id = added("web", TestServer.address(), TestServer.sshPort());
+    String fingerprint = ssh.scan(TestServer.address(), TestServer.sshPort()).fingerprint();
+    db.sql(
+            """
+            ALTER TABLE activities
+              ADD CONSTRAINT ck_test CHECK (type <> 'HOST_KEY_CONFIRMED') NOT VALID
+            """)
+        .update();
+    try {
+      expectError(confirm(id, fingerprint), 500, "INTERNAL_SERVER_ERROR");
+    } finally {
+      db.sql("ALTER TABLE activities DROP CONSTRAINT ck_test").update();
+    }
+    assertThat(row(id)).containsEntry("host_key", null);
+  }
+
+  // sshd reads the list in order and refuses the key at the first entry that it does not like.
+  @Test
+  void theInstallerAndSshdAcceptTheAddressesOfThePanel() {
+    var settings = new ServerSettings(Role.READ_ONLY, DockerMode.NONE, null, null);
+    var from = List.of("192.0.2.7", "192.0.2.0/24", "2001:db8::1", "2001:db8:1::/48", "0.0.0.0/0");
+    HostKey key = ssh.scan(TestServer.address(), TestServer.sshPort());
+
+    TestServer.install(ConfigLine.of(panelKey, settings, from.subList(0, 4)));
+    assertThatExceptionOfType(SshException.class)
+        .isThrownBy(() -> readTestServer(key))
+        .returns(SshException.Reason.KEY_REJECTED, SshException::reason);
+
+    TestServer.install(ConfigLine.of(panelKey, settings, from));
+    assertThat(readTestServer(key)).startsWith("{");
+  }
+
+  private String readTestServer(HostKey key) {
+    return ssh.status(UUID.randomUUID(), TestServer.address(), TestServer.sshPort(), key);
   }
 
   @Test

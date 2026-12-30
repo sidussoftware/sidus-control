@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -146,6 +147,62 @@ class StatusParserTest {
               }));
       if (rules.has("required")) {
         collect(tests, rules, parent + "/" + field);
+      }
+    }
+  }
+
+  /** Every field of the schema, with a value of every type that the schema does not allow. */
+  @TestFactory
+  List<DynamicTest> noFieldAcceptsAnotherType() {
+    var tests = new ArrayList<DynamicTest>();
+    JsonNode schema = JSON.readTree(Path.of("../server/status.schema.json").toFile());
+    collectWrongTypes(tests, schema, "");
+    collectWrongTypes(tests, schema.at("/properties/containers/items"), "/containers/0");
+    assertThat(tests).hasSizeGreaterThan(200);
+    return tests;
+  }
+
+  private void collectWrongTypes(List<DynamicTest> tests, JsonNode schema, String parent) {
+    for (var property : schema.get("properties").properties()) {
+      JsonNode rules = property.getValue();
+      String allowed = rules.path("type").toString();
+      for (String value :
+          List.of(
+              "0",
+              "1",
+              "1790000000",
+              "1.5",
+              "\"0\"",
+              "\"1790000000\"",
+              "\"\"",
+              "true",
+              "[]",
+              "{}")) {
+        String type =
+            switch (JSON.readTree(value).getNodeType()) {
+              case NUMBER -> value.contains(".") ? "number" : "integer";
+              default -> JSON.readTree(value).getNodeType().name().toLowerCase(Locale.ROOT);
+            };
+        boolean right =
+            allowed.contains(type)
+                || (allowed.contains("number") && type.equals("integer"))
+                // An empty object is refused anyway: its fields are missing.
+                || (allowed.contains("object") && type.equals("object"));
+        // The schema says only "string", but this one is a moment.
+        if (right && !(property.getKey().equals("startedAt"))) {
+          continue;
+        }
+        tests.add(
+            DynamicTest.dynamicTest(
+                parent + "/" + property.getKey() + " = " + value,
+                () -> {
+                  JsonNode answer = JSON.readTree(ANSWER);
+                  ((ObjectNode) answer.at(parent)).set(property.getKey(), JSON.readTree(value));
+                  assertRefused(answer.toString());
+                }));
+      }
+      if (rules.has("required")) {
+        collectWrongTypes(tests, rules, parent + "/" + property.getKey());
       }
     }
   }

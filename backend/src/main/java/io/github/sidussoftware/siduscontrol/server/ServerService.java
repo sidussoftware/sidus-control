@@ -13,10 +13,13 @@ import java.time.Clock;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.ErrorResponseException;
 
 /**
@@ -26,12 +29,15 @@ import org.springframework.web.ErrorResponseException;
 @Service
 class ServerService {
 
+  private static final Logger log = LoggerFactory.getLogger(ServerService.class);
+
   private final ServerRepository servers;
   private final SshClient ssh;
   private final StatusParser parser;
   private final PanelKey panelKey;
   private final AppProperties properties;
   private final ActivityService activities;
+  private final TransactionOperations transaction;
   private final Clock clock;
 
   ServerService(
@@ -41,6 +47,7 @@ class ServerService {
       PanelKey panelKey,
       AppProperties properties,
       ActivityService activities,
+      TransactionOperations transaction,
       Clock clock) {
     this.servers = servers;
     this.ssh = ssh;
@@ -48,6 +55,7 @@ class ServerService {
     this.panelKey = panelKey;
     this.properties = properties;
     this.activities = activities;
+    this.transaction = transaction;
     this.clock = clock;
   }
 
@@ -82,13 +90,17 @@ class ServerService {
     if (settings.equals(server.getSettings())) {
       return;
     }
-    servers.changeSettings(
-        id,
-        settings.role(),
-        settings.docker(),
-        settings.dockerUser(),
-        settings.appsDir(),
-        clock.instant());
+    int changed =
+        servers.changeSettings(
+            id,
+            settings.role(),
+            settings.docker(),
+            settings.dockerUser(),
+            settings.appsDir(),
+            clock.instant());
+    if (changed == 0) {
+      throw notFound(); // removed by another request in the meantime
+    }
     activities.record(ActivityType.SERVER_CHANGED, server.getName(), ip);
   }
 
@@ -108,7 +120,7 @@ class ServerService {
         server,
         () -> {
           HostKey key = ssh.scan(server.getAddress(), server.getSshPort());
-          parser.parse(ssh.status(id, server.getAddress(), server.getSshPort(), key));
+          checkAnswer(id, ssh.status(id, server.getAddress(), server.getSshPort(), key));
           return key.fingerprint();
         });
   }
@@ -118,16 +130,34 @@ class ServerService {
     Server server = find(id);
     HostKey key =
         explainingFailures(server, () -> ssh.scan(server.getAddress(), server.getSshPort()));
-    if (!key.fingerprint().equals(fingerprint)
-        || servers.confirmHostKey(
-                id, server.getAddress(), server.getSshPort(), key.base64(), clock.instant())
-            == 0) {
-      throw new ApiException(
-          HttpStatus.CONFLICT,
-          "FINGERPRINT_MISMATCH",
-          "The server does not have the host key that was confirmed");
+    if (!key.fingerprint().equals(fingerprint)) {
+      throw fingerprintMismatch();
     }
-    activities.record(ActivityType.HOST_KEY_CONFIRMED, server.getName(), ip);
+    transaction.executeWithoutResult(status -> {
+      int confirmed =
+          servers.confirmHostKey(
+              id, server.getAddress(), server.getSshPort(), key.base64(), clock.instant());
+      if (confirmed == 0) {
+        throw fingerprintMismatch();
+      }
+      activities.record(ActivityType.HOST_KEY_CONFIRMED, server.getName(), ip);
+    });
+  }
+
+  private static ApiException fingerprintMismatch() {
+    return new ApiException(
+        HttpStatus.CONFLICT,
+        "FINGERPRINT_MISMATCH",
+        "The server does not have the host key that was confirmed");
+  }
+
+  private void checkAnswer(UUID id, String answer) {
+    try {
+      parser.parse(answer);
+    } catch (SshException e) {
+      log.warn("Server {}: {}", id, e.getMessage());
+      throw e;
+    }
   }
 
   private Server find(UUID id) {

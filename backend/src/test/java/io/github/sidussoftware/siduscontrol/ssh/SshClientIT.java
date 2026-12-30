@@ -1,5 +1,6 @@
 package io.github.sidussoftware.siduscontrol.ssh;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SshClientIT {
 
@@ -144,6 +147,20 @@ class SshClientIT {
     assertThat(failure(() -> status(ssh, scan()))).isEqualTo(Reason.SCRIPT_FAILED);
   }
 
+  // Whatever the script does, it is not the connection that fails, and not the identity.
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "exit 255",
+        "kill -KILL $$",
+        "echo 'Host key verification failed.' >&2; exit 255",
+        "echo 'sidus@x: Permission denied (publickey).' >&2; exit 255",
+      })
+  void afterTheLoginOnlyTheScriptCanFail(String script) {
+    TestServer.replaceGate(script);
+    assertThat(failure(() -> status(ssh, scan()))).isEqualTo(Reason.SCRIPT_FAILED);
+  }
+
   private record Slow(Reason reason, Duration time) {}
 
   private static Callable<Slow> timed(ThrowingCallable call) {
@@ -159,10 +176,12 @@ class SshClientIT {
     HostKey key = scan();
     TestServer.replaceGate("echo '{'; sleep 60");
     var loopback = InetAddress.getLoopbackAddress();
-    var clients = new ArrayList<Socket>();
+    var clients = new CopyOnWriteArrayList<Socket>();
     try (var silent = new ServerSocket(0, 50, loopback); // accepts, and never says anything
         var full = new ServerSocket(0, 1, loopback); // drops the packets of new connections
-        var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        var threads = Executors.newVirtualThreadPerTaskExecutor();
+        // Stops after the first line of SSH. Closed before the threads, one of which waits on it.
+        var stalled = new ServerSocket(0, 50, loopback)) {
       for (int i = 0; i < 4; i++) {
         var client = new Socket();
         client.setSoTimeout(1);
@@ -173,12 +192,20 @@ class SshClientIT {
           break; // the queue is full
         }
       }
+      threads.submit(() -> {
+        while (true) {
+          var client = stalled.accept();
+          clients.add(client);
+          client.getOutputStream().write("SSH-2.0-OpenSSH_9.6\r\n".getBytes(US_ASCII));
+        }
+      });
       String here = loopback.getHostAddress();
       var unreachable = new ArrayList<Callable<Slow>>();
       for (int port : new int[] {silent.getLocalPort(), full.getLocalPort()}) {
         unreachable.add(timed(() -> ssh.scan(here, port)));
         unreachable.add(timed(() -> ssh.status(ID, here, port, key)));
       }
+      unreachable.add(timed(() -> ssh.status(ID, here, stalled.getLocalPort(), key)));
       var sleeping = threads.submit(timed(() -> status(ssh, key)));
 
       for (var result : threads.invokeAll(unreachable)) {

@@ -20,14 +20,21 @@ public class SshClient {
   private static final Logger log = LoggerFactory.getLogger(SshClient.class);
 
   private static final String CONNECT_SECONDS = "5";
-  private static final Duration SCAN_LIMIT = Duration.ofMillis(5500);
+
+  /**
+   * For the name, the connection and the login together. The limit of ssh itself starts again for
+   * each address of a name, and covers neither DNS nor a server that stops in the middle.
+   */
+  private static final Duration LOGIN_LIMIT = Duration.ofMillis(5500);
+
   private static final Duration STATUS_LIMIT = Duration.ofSeconds(20);
+
+  /** What ssh prints, with LogLevel=VERBOSE, when the server has let the panel in. */
+  private static final LimitedProcess.Sign LOGGED_IN =
+      new LimitedProcess.Sign("Authenticated to ", LOGIN_LIMIT);
 
   private static final Pattern SCANNED_KEY =
       Pattern.compile("^[^#\\s]\\S* ssh-ed25519 (" + HostKey.FORMAT + ")$", Pattern.MULTILINE);
-
-  /** The exit code of ssh when it is ssh itself that fails, and not the program on the server. */
-  private static final int SSH_FAILED = 255;
 
   private static final Pattern OTHER_HOST_KEY =
       Pattern.compile("^Host key verification failed|no matching host key type", Pattern.MULTILINE);
@@ -50,7 +57,8 @@ public class SshClient {
   public HostKey scan(String address, int port) {
     var result =
         run(
-            SCAN_LIMIT,
+            LOGIN_LIMIT,
+            null,
             List.of(
                 "ssh-keyscan",
                 "-T",
@@ -84,35 +92,45 @@ public class SshClient {
       Path knownHosts = Files.createTempFile("known-hosts", null); // only this user can read it
       try {
         Files.writeString(knownHosts, serverId + " ssh-ed25519 " + key.base64() + "\n");
-        result = run(STATUS_LIMIT, sshCommand(serverId, address, port, knownHosts));
+        result = run(STATUS_LIMIT, LOGGED_IN, sshCommand(serverId, address, port, knownHosts));
       } finally {
         Files.deleteIfExists(knownHosts);
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    if (result.timedOut()) {
-      throw failure(
-          address, port, Reason.SCRIPT_FAILED, "The script did not finish in time", result);
-    }
     if (result.tooMuchOutput()) {
       throw failure(address, port, Reason.INVALID_RESPONSE, "The answer is too long", result);
     }
-    if (result.exitCode() == SSH_FAILED) {
-      if (OTHER_HOST_KEY.matcher(result.errors()).find()) {
-        throw failure(
-            address, port, Reason.HOST_KEY_CHANGED, "The server has another host key", result);
-      }
-      if (REFUSED.matcher(result.errors()).find()) {
-        throw failure(
-            address, port, Reason.KEY_REJECTED, "SSH answers, but refuses the panel's key", result);
-      }
-      throw failure(address, port, Reason.UNREACHABLE, "The SSH connection failed", result);
+    if (!result.signSeen()) {
+      throw connectionFailure(address, port, result);
+    }
+    // From here on the errors are those of the script, which can write what it wants.
+    if (result.timedOut()) {
+      throw failure(
+          address, port, Reason.SCRIPT_FAILED, "The script did not finish in time", result);
     }
     if (result.exitCode() != 0) {
       throw failure(address, port, Reason.SCRIPT_FAILED, "The script failed", result);
     }
     return result.output();
+  }
+
+  private static SshException connectionFailure(
+      String address, int port, LimitedProcess.Result result) {
+    if (OTHER_HOST_KEY.matcher(result.errors()).find()) {
+      return failure(
+          address, port, Reason.HOST_KEY_CHANGED, "The server has another host key", result);
+    }
+    if (REFUSED.matcher(result.errors()).find()) {
+      return failure(
+          address, port, Reason.KEY_REJECTED, "SSH answers, but refuses the panel's key", result);
+    }
+    String message =
+        result.timedOut()
+            ? "SSH did not let the panel in within 5 seconds" // also when DNS does not answer
+            : "The SSH connection failed";
+    return failure(address, port, Reason.UNREACHABLE, message, result);
   }
 
   private List<String> sshCommand(UUID serverId, String address, int port, Path knownHosts) {
@@ -127,6 +145,8 @@ public class SshClient {
         String.valueOf(port),
         "-l",
         "sidus",
+        "-o",
+        "LogLevel=VERBOSE",
         "-o",
         "BatchMode=yes",
         "-o",
@@ -148,9 +168,10 @@ public class SshClient {
         "status");
   }
 
-  private static LimitedProcess.Result run(Duration limit, List<String> command) {
+  private static LimitedProcess.Result run(
+      Duration limit, LimitedProcess.Sign sign, List<String> command) {
     try {
-      return LimitedProcess.run(limit, command);
+      return LimitedProcess.run(limit, sign, command);
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot run " + command.getFirst(), e);
     }

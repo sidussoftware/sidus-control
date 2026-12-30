@@ -3,15 +3,20 @@ package io.github.sidussoftware.siduscontrol.status;
 import io.github.sidussoftware.siduscontrol.ssh.SshException;
 import jakarta.validation.Validator;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.cfg.MutableCoercionConfig;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
 
@@ -31,10 +36,12 @@ public class StatusParser {
           .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
           .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
           .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS)
+          .withCoercionConfigDefaults(StatusParser::refuseOtherTypes)
           .addModule(
               new SimpleModule()
                   .addDeserializer(Long.TYPE, new WholeNumber())
-                  .addDeserializer(Long.class, new WholeNumber()))
+                  .addDeserializer(Long.class, new WholeNumber())
+                  .addDeserializer(Instant.class, new Timestamp()))
           .build();
 
   private final Validator validator;
@@ -90,6 +97,29 @@ public class StatusParser {
     return new SshException(
         SshException.Reason.INVALID_RESPONSE,
         "The server's answer is not a valid status" + (where.isEmpty() ? "" : ": " + where));
+  }
+
+  /** Jackson would read 5 as "5", and 0 as the first value of an enum. */
+  private static void refuseOtherTypes(MutableCoercionConfig config) {
+    for (CoercionInputShape shape : CoercionInputShape.values()) {
+      config.setCoercion(shape, CoercionAction.Fail);
+    }
+  }
+
+  /** Only ISO 8601: Jackson also reads numbers as seconds. */
+  private static final class Timestamp extends ValueDeserializer<Instant> {
+
+    @Override
+    public Instant deserialize(JsonParser parser, DeserializationContext context) {
+      if (parser.currentToken() != JsonToken.VALUE_STRING) {
+        return (Instant) context.handleUnexpectedToken(Instant.class, parser);
+      }
+      try {
+        return Instant.parse(parser.getString());
+      } catch (DateTimeParseException e) {
+        return context.reportInputMismatch(Instant.class, "Not a timestamp");
+      }
+    }
   }
 
   /** Also accepts 1e+17, as jq 1.6 writes large integers, but no fraction. */
