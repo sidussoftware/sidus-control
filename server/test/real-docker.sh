@@ -107,9 +107,13 @@ d run -d --name db -e POSTGRES_PASSWORD=$password --health-cmd 'pg_isready -h 12
 d run -d --name once --entrypoint sh postgres:17 -c 'exit 1' >/dev/null
 d run -d --name loop --restart always --entrypoint sh postgres:17 -c 'exit 0' >/dev/null
 
-# Healthy, and restarted often enough that the pause before the next try is long
+# Healthy, and the other one just stopped again: Docker waits 12.8 s after the 8th time and longer after the next ones,
+# so the answer cannot fall on the instant in which it runs
 ready() {
-  [[ $(d inspect -f '{{.State.Health.Status}}' db) == healthy ]] && (($(d inspect -f '{{.RestartCount}}' loop) >= 5))
+  local state count finished
+  [[ $(d inspect -f '{{.State.Health.Status}}' db) == healthy ]] || return 1
+  read -r state count finished < <(d inspect -f '{{.State.Status}} {{.RestartCount}} {{.State.FinishedAt}}' loop)
+  [[ $state == restarting ]] && ((count >= 8 && $(date +%s) - $(date -d "$finished" +%s) <= 2))
 }
 for _ in {1..90}; do
   if ready; then break; fi
@@ -147,7 +151,7 @@ assert_json ".role == \"apps\" and .docker == \"$mode\" and .containersError == 
 one() { assert_json ".containers[] | select(.name == \"$1\") | $2" "$out"; }
 one db '.state == "running" and .health == "healthy" and .restartCount == 0 and .memoryBytes > 0'
 one once '.state == "exited" and .exitCode == 1 and .health == null and .restartCount == 0 and .memoryBytes == null'
-one loop '.state == "restarting" and .health == null and .restartPolicy == "always" and .restartCount >= 5'
+one loop '.state == "restarting" and .health == null and .restartPolicy == "always" and .restartCount >= 8'
 
 # The CPU time is the one of the cgroup, in nanoseconds; the memory is the one of "docker stats"
 one db ".cpuNanos >= ${cpu_before}000 and .cpuNanos <= ${cpu_after}000"
