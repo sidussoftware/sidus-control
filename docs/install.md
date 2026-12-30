@@ -35,7 +35,7 @@ Take the number of the latest version from the [releases](https://github.com/sid
 without the `v`:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.1.1
 mkdir -p ~/sidus-control && cd ~/sidus-control &&
   curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/compose.yaml" &&
   curl -fL -o .env "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/env.example"
@@ -98,6 +98,10 @@ it follows these rules.
 - **Never open the panel's port to the internet,** neither with `BIND_ADDRESS` nor in a firewall: without a proxy there
   is no HTTPS, and visitors could choose the address that the panel sees. Ports published by Docker are open even if
   `ufw` says no.
+- **If the proxy runs in Docker, look at the DNS records of the panel's name.** With an `AAAA` record visitors can come
+  over IPv6, but the networks of Docker have only IPv4 unless you say otherwise: the proxy then sees all of those
+  visitors as one address of Docker, like `172.18.0.1`. Delete the `AAAA` record, or turn on [IPv6 in
+  Docker](https://docs.docker.com/engine/daemon/ipv6/) for the network of the proxy.
 
 ### Caddy, on the same machine
 
@@ -186,9 +190,9 @@ it shows. There is one account only.
 
 **Check that the panel sees your real IP address.** Open *Activity*: next to "Account created" there must be the public
 address of the device you are using (a page like <https://icanhazip.com> shows it). If there is no address, or one like
-`172.18.0.1` although you came from the internet, go back to [step 3](#3-put-https-in-front-of-it). It also happens when
-the proxy itself runs in rootless Docker, which often hides the visitors' addresses: run the proxy outside Docker
-instead.
+`172.18.0.1` although you came from the internet, go back to [step 3](#3-put-https-in-front-of-it). If it happens from
+some devices only, those come over IPv6: see there what it says about the `AAAA` record. It also happens when the proxy
+itself runs in rootless Docker, which often hides the visitors' addresses: run the proxy outside Docker instead.
 
 Next:
 
