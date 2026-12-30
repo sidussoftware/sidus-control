@@ -6,6 +6,19 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+**Run the installer again on your servers** after the update, as in [Run the installer
+again](https://github.com/sidussoftware/sidus-control/blob/main/docs/add-server.md#run-the-installer-again). Until then
+the panel shows "The script on this server is old", and the old percentage of the disk. `compose.yaml` has not changed.
+
+### Fixed
+
+- The percentage of the disk is now the one of `df`: the space that Linux reserves for root counts as not available. A
+  disk where programs could not write any more was shown at about 95%.
+- The installation guide says why the panel can see the visitors who come over IPv6 as one address like `172.18.0.1`,
+  and what to do.
+
 ## [0.1.0] - 2026-12-30
 
 First stage: servers and containers, read only.
