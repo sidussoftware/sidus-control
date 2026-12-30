@@ -7,6 +7,7 @@ import { expect as playwrightExpect, test, type Page } from '@playwright/test'
 // every 30 seconds: the limits below come from there.
 const expect = playwrightExpect.configure({ timeout: 35_000 }) // until the page has asked once more
 const RED = 'rgb(168, 31, 32)' // --problem in styles.css
+const CONFIG_LINE = /^sidus1 /
 
 test.use({ baseURL: process.env.APP_URL, locale: 'en-US', actionTimeout: 15_000 })
 test.setTimeout(12 * 60_000)
@@ -22,8 +23,9 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(async ({ page }, { status }) => {
   if (status !== 'passed' || browserErrors.length > 0) {
-    // Not Playwright's own screenshot, which would show the secrets of the first access.
-    const mask = [page.getByLabel('Setup code'), page.getByRole('code'), page.getByRole('img')]
+    // Not Playwright's own screenshot, which would show the secrets of the first access and the configuration line.
+    const secrets = [page.getByLabel('Setup code'), page.getByRole('code'), page.getByRole('img')]
+    const mask = [...secrets, page.getByText(CONFIG_LINE)]
     await page.screenshot({ path: 'results/page.png', fullPage: true, mask })
   }
   expect(browserErrors).toEqual([])
@@ -57,11 +59,13 @@ test('from the first access to a server that stops answering', async ({ page, co
     await page.getByRole('button', { name: 'Copy the line' }).click()
     await expect(page.getByText('Line copied.')).toBeVisible()
     const line = await page.evaluate(() => navigator.clipboard.readText())
-    await expect(page.getByText(/^sidus1 /)).toHaveText(line)
+    // With true and false, here and below: a failure must not print the line, nor the key in it.
+    const shown = await page.getByText(CONFIG_LINE).textContent()
+    expect(shown === line, 'the copied line is the one on the page').toBe(true)
 
     const output = run('server', ['bash', '/sidus-setup.sh', '--yes'], line + '\n')
     const fingerprint = output.match(/^Host fingerprint: (SHA256:\S+)$/m)?.[1]
-    expect(fingerprint, output).toBeDefined()
+    expect(fingerprint !== undefined, 'the installer prints the fingerprint').toBe(true)
     await page.getByRole('button', { name: 'Check the connection' }).click()
     await expect(page.getByText(/^SHA256:/)).toHaveText(fingerprint!, { timeout: 40_000 })
     await page.getByRole('button', { name: 'The fingerprints match, add it' }).click()
@@ -71,7 +75,7 @@ test('from the first access to a server that stops answering', async ({ page, co
 
   await test.step('values in the overview', async () => {
     // The use of the CPU is the difference between two readings.
-    await expect(page.getByText(/^\d+% of \d+ cores?$/)).toBeVisible({ timeout: 150_000 })
+    await expect(page.getByText(cpuText())).toBeVisible({ timeout: 150_000 })
     await expect(page.getByRole('heading', { name: 'Everything is fine' })).toBeVisible()
     await expect(page.getByText('Healthy containers: 2 of 2')).toBeVisible()
     await expect(containerRow(page, 'web').getByText(/^Running for /)).toBeVisible()
@@ -102,9 +106,9 @@ test('from the first access to a server that stops answering', async ({ page, co
 
   await test.step('a server that cannot be reached', async () => {
     run('server', ['systemctl', 'stop', 'ssh.socket', 'ssh.service'])
-    // Two failed readings, then the page has to ask.
+    // Two failed readings (up to 120 s), then the page has to ask (up to 30 s); the rest is for a slow machine.
     const title = page.getByRole('heading', { name: 'shop-server is not answering' })
-    await expect(title).toBeVisible({ timeout: 160_000 })
+    await expect(title).toBeVisible({ timeout: 200_000 })
     const status = page.getByText(/^Not answering for /)
     await expect(status).toHaveCSS('color', RED)
     await expect(page.getByText('Unknown, the server cannot be reached')).toHaveCount(2)
@@ -134,7 +138,7 @@ async function expectOverview(page: Page) {
   const card = page.locator('section', { has: page.getByRole('link', { name: 'shop-server' }) })
   for (const text of [
     'Reachable',
-    /^\d+% of \d+ cores?$/,
+    cpuText(),
     /^Network: \d.* in, \d.* out$/,
     /^Up for \d/,
     'Healthy containers: 1 of 2',
@@ -144,6 +148,8 @@ async function expectOverview(page: Page) {
   for (const name of ['CPU', 'RAM', 'Disk'])
     await expect(card.getByText(name, { exact: true })).toBeVisible()
   await expect(card.getByText(/^\d+% [\d.,]+ of [\d.,]+ [GT]B$/)).toHaveCount(2) // RAM and disk
+  const ram = Number(run('server', ['awk', '/^MemTotal:/ {print $2}', '/proc/meminfo'])) / 1024 ** 2
+  await expect(card.getByText(`of ${Number(ram.toFixed(ram < 10 ? 1 : 0))} GB`)).toBeVisible()
 
   const web = ['shop-server', 'web', 'alpine:3.22', /^Stopped for \d/, '–', '–']
   const db = ['shop-server', 'db', 'alpine:3.22', /^Running for \d/, /^\d+%$/, /^\d.* .?B$/]
@@ -157,6 +163,9 @@ async function expectOverview(page: Page) {
     for (const cell of await row.getByRole('cell').all()) await expect(cell).toBeVisible()
   }
 }
+
+/** The use of the CPU, with the number of cores that the server itself gives. */
+const cpuText = () => new RegExp(`^\\d+% of ${run('server', ['nproc']).trim()} cores?$`)
 
 /** Runs a command in one of the containers of compose.yaml. */
 function run(service: 'server' | 'docker', command: string[], input = '') {

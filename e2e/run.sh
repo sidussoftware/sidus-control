@@ -2,7 +2,7 @@
 # The whole product, as its owner uses it: the panel of install/, a server with the real installer, and a browser.
 # The image comes from this checkout, not from the registry. From the root of the repository:
 #   docker build -f backend/Dockerfile -t ghcr.io/sidussoftware/sidus-control:test . && e2e/run.sh
-# If it fails, e2e/results has the page and the logs, without secrets.
+# If it fails, or is stopped, e2e/results has the page and the logs, without secrets.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,6 +29,7 @@ on_exit() {
   exit "$code"
 }
 trap on_exit EXIT
+trap 'exit 130' INT TERM # or on_exit would see the success of the last finished command
 
 docker compose down -v -t 5 # what a run that was killed has left
 rm -rf results
@@ -47,5 +48,5 @@ done
 SETUP_CODE=$(docker compose logs app | sed -n 's/.*setup code: \([0-9a-f]\{32\}\)$/\1/p')
 export SETUP_CODE
 # A field that cannot be filled in is reported with its value, which can be the password or the setup code
-npx playwright test --reporter=list 2>&1 | sed -E 's/fill\(".*"\)/fill(hidden)/; s/value="[^"]*"/value=hidden/'
+npx playwright test --reporter=list 2>&1 | sed -uE 's/fill\(".*"\)/fill(hidden)/; s/value="[^"]*"/value=hidden/'
 echo "PASS end to end"
