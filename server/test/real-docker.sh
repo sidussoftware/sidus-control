@@ -60,6 +60,9 @@ set_up_rootless() {
   # GitHub's runner sets these for its own user in /etc/environment, which gives them to the services of every user
   sed -i '/^XDG_\(RUNTIME_DIR\|CONFIG_HOME\)=/d' /etc/environment
   useradd --create-home --shell /bin/bash "$user"
+  # The runner's /home has default ACLs; in the new home they would stop rootless Docker from copying volumes
+  getfacl -p /home
+  setfacl -R -b "/home/$user"
   uid=$(id -u "$user")
   loginctl enable-linger "$user"
   systemctl start "user@$uid"
