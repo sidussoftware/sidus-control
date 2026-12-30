@@ -39,6 +39,9 @@ refused_after_swap "$(rootful /srv/data/nologin)" /etc /etc/nologin
 refused_after_swap "$(rootful /home/deploy/data/nologin)" /etc /etc/nologin
 # The folder that is there after the swap is a system folder
 refused_after_swap "$(rootless /home/deploy/data/systemd)" /etc /etc/systemd/sidus-test
+# What deploy writes in the link does not reach the administrator's terminal
+refused_after_swap "$(rootless /home/deploy/data/x)" $'/etc/\e[2J' /etc/x
+assert_fails grep -q $'\e' "$OUTPUT"
 # Not a system folder, but deploy could not write there either
 refused_after_swap "$(rootless /srv/data/sidus-test)" /opt /opt/sidus-test
 
@@ -55,6 +58,23 @@ for path in /srv/chain/apps /srv/shared/apps /home/deploy/data/apps; do
 done
 assert_eq 1 "$(status_of install_with "$(rootless /srv/chain/apps)")"
 assert_fails test -e /opt/apps
+assert_untouched
+
+# A link of root to a folder that does not exist yet, and from there back into deploy's home
+ln -s /opt/missing/../../home/deploy/later /srv/dangling
+for line in "$(rootless /srv/dangling/apps)" "$(rootful /srv/dangling/apps)"; do
+  assert_eq 1 "$(status_of install_with "$line")"
+  assert_says "Create /srv/dangling/apps yourself"
+  assert_fails test -e /home/deploy/later
+  assert_untouched
+done
+# The same, but the link appears while the installer waits for "yes"
+make_link_late() {
+  { rootful /srv/late/apps; sleep 2; ln -s /opt/missing/../../home/deploy/later /srv/late; echo yes; } | bash "$SETUP"
+}
+assert_eq 1 "$(status_of make_link_late)"
+assert_says "Create /srv/late/apps yourself"
+assert_fails test -e /home/deploy/later
 assert_untouched
 
 # Without a swap: deploy creates it below their own folder, root creates it where only root can write

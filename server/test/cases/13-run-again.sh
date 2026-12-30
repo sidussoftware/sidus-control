@@ -3,8 +3,8 @@
 source /server/test/lib.sh
 
 installed_files() {
-  find /etc/sidus /etc/sudoers.d /usr/local/bin /usr/local/sbin /srv -exec stat -c '%n %U:%G %a' {} + | sort
-  find /etc/sidus /etc/sudoers.d /usr/local/bin /usr/local/sbin -type f -exec sha256sum {} + | sort
+  find /etc/sidus /etc/sudoers.d /etc/ssh/sshd_config.d /usr/local/bin /usr/local/sbin /srv -exec stat -c '%n %U:%G %a' {} + | sort
+  find /etc/sidus /etc/sudoers.d /etc/ssh/sshd_config.d /usr/local/bin /usr/local/sbin -type f -exec sha256sum {} + | sort
   getent passwd sidus
 }
 
@@ -26,7 +26,7 @@ assert_eq 700 "$(stat -c %a /srv/apps)"
 ssh-keygen -q -t ed25519 -N '' -f /tmp/new-key
 NEW_KEY=$(cut -d' ' -f2 /tmp/new-key.pub)
 assert_eq 0 "$(status_of install_with "sidus1 key=$NEW_KEY role=read-only docker=none")"
-assert_eq "restrict ssh-ed25519 $NEW_KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
+assert_eq "restrict,command=\"/usr/local/bin/sidus-gate\" ssh-ed25519 $NEW_KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
 assert_fails test -e /etc/sudoers.d/sidus
 assert_eq "SCRIPT_VERSION=1
 ROLE=read-only

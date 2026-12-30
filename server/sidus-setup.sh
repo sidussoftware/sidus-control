@@ -21,14 +21,17 @@ SUDOERS=/etc/sudoers.d/sidus
 GATE=/usr/local/bin/sidus-gate
 CONTAINERS=/usr/local/bin/sidus-containers
 INSTALLED_COPY=/usr/local/sbin/sidus-setup
-# shortcut: the default place of the host key, read `sshd -T` if servers with another HostKey must be supported
-HOST_KEY=/etc/ssh/ssh_host_ed25519_key.pub
+SSH_RULES=/etc/ssh/sshd_config.d/20-sidus.conf
+OLD_SSH_RULES=/etc/ssh/sshd_config.d/.sidus.old # kept only during a run; sshd reads *.conf
+DEFAULT_HOST_KEY=/etc/ssh/ssh_host_ed25519_key
 
 # The fields of the configuration line, filled in by parse_line
 key='' role='' docker='' docker_user='' apps_dir='' from=''
 unfinished_file=''
 stopped_halfway='' # what to tell the administrator if a tool fails now
 line_refused=''
+host_fingerprint=''
+ssh_changed='' # what to undo if the setup stops: "file", or "loaded" when sshd may also have read it
 
 die() {
   printf '%s\n' "$@" >&2
@@ -78,7 +81,7 @@ CONTAINERS
 # ---------- Checks: none of these changes anything ----------
 
 check_requirements() {
-  local program version missing=()
+  local program version path missing=()
 
   ((EUID == 0)) || die "This must run as root: sudo bash sidus-setup.sh"
   [[ -f ${BASH_SOURCE[0]-} ]] || die "Download sidus-setup.sh to a file first, then run it: sudo bash sidus-setup.sh"
@@ -94,13 +97,70 @@ check_requirements() {
   if ! [[ $version =~ OpenSSH_([0-9]+)\.([0-9]+) ]] || ((BASH_REMATCH[1] * 100 + BASH_REMATCH[2] < 802)); then
     die "Sidus Control needs OpenSSH 8.2 or newer. Update OpenSSH, then run this again."
   fi
-  [[ -f $HOST_KEY ]] || die "This server has no ed25519 host key ($HOST_KEY). Create it with: ssh-keygen -A"
 
   refuse_other_sidus_user
   if ! is_our_user && getent group sidus >/dev/null; then
     die "This server already has a group named sidus, which was not created by Sidus Control." \
       "Nothing was changed. If nothing uses it, delete it with: groupdel sidus"
   fi
+  for path in "$SUDOERS" "$GATE" "$CONTAINERS" "$INSTALLED_COPY" "$SSH_RULES"; do
+    [[ ! -e $path ]] || is_our_file "$path" || refuse_other_path "$path"
+  done
+  [[ ! -e $CONFIG_DIR ]] || is_our_config_dir || refuse_other_path "$CONFIG_DIR"
+
+  check_ssh
+}
+
+refuse_other_path() {
+  die "This server already has $1, which was not created by Sidus Control." \
+    "Nothing was changed. Move it somewhere else, then run this again."
+}
+
+is_our_file() {
+  grep -qsF "Installed by sidus-setup" "$1"
+}
+
+# With the user deleted by hand, the folder is ours if our configuration is in it
+is_our_config_dir() {
+  is_our_user || grep -qs '^SCRIPT_VERSION=' "$CONFIG_DIR/config"
+}
+
+check_ssh() {
+  local rules file fingerprint
+  # sshd needs this folder also to check its settings; it is missing while ssh.socket waits for the first connection
+  [[ -d /run/sshd ]] || install -d -m 0755 /run/sshd
+  if ! sshd -t || ! rules=$(effective_ssh_rules root); then
+    die "The SSH configuration of this server already has an error, shown above. Nothing was changed." \
+      "Correct it, then run this again."
+  fi
+  [[ -d ${SSH_RULES%/*} ]] || explain_include
+
+  while read -r _ file; do
+    # From the private key, as sshd does: the .pub file next to it may be an old one
+    fingerprint=$(ssh-keygen -y -P '' -f "$file" 2>/dev/null | ssh-keygen -l -E sha256 -f - 2>/dev/null) || continue
+    if [[ $fingerprint == *'(ED25519)' ]]; then
+      host_fingerprint=$(cut -d' ' -f2 <<<"$fingerprint")
+      return
+    fi
+  done < <(grep '^hostkey ' <<<"$rules")
+
+  echo "SSH on this server uses no ed25519 host key. Nothing was changed. Create one with: ssh-keygen -A" >&2
+  if ! grep -qxF "hostkey $DEFAULT_HOST_KEY" <<<"$rules"; then
+    echo "Then add this line to the other HostKey lines of the SSH configuration: HostKey $DEFAULT_HOST_KEY" >&2
+  fi
+  die "Then run this again."
+}
+
+# effective_ssh_rules <user>: what sshd applies to a user who logs in, according to its files
+effective_ssh_rules() {
+  sshd -T -C "user=$1,host=x,addr=127.0.0.1,laddr=127.0.0.1,lport=22"
+}
+
+explain_include() {
+  # Only our file: other files in that folder could change how the administrator logs in
+  die "sshd does not read ${SSH_RULES%/*}, where the limits for the panel must go." \
+    "Create that folder if it is missing, add this as the first line of /etc/ssh/sshd_config, then run this again:" \
+    "Include $SSH_RULES"
 }
 
 is_our_user() {
@@ -271,8 +331,10 @@ create_apps_dir() {
   if only_root_can_change "$apps_dir"; then only_root=yes; fi
   folder=$(realpath -m -- "$apps_dir")
   if is_system_folder "$folder"; then
-    die "$apps_dir now leads to a system folder ($folder). Nothing was changed."
+    die "$apps_dir now leads to a system folder. Nothing was changed."
   fi
+  # A link to missing/../home/x stops the first check at "missing", but realpath goes on
+  only_root_can_change "$folder" || only_root=''
   if [[ -d $apps_dir ]]; then return; fi
 
   if [[ -n $only_root ]]; then
@@ -292,11 +354,108 @@ create_user() {
     --comment "Sidus Control" sidus
 }
 
+# ssh_rules [line…]: everything is inside the Match, so nothing here can change how somebody else logs in.
+# The last four lines are for servers whose own settings would keep the panel out, or let it choose the
+# environment of the shell that starts the gate (AcceptEnv *).
+ssh_rules() {
+  cat <<RULES
+# Installed by sidus-setup. The panel can only run sidus-gate.
+Match User sidus
+ForceCommand $GATE
+PermitTTY no
+DisableForwarding yes
+PermitTunnel no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+AuthorizedKeysFile $CONFIG_DIR/.ssh/authorized_keys
+AcceptEnv LANG
+RULES
+  if (($# > 0)); then printf '%s\n' "$@"; fi
+}
+
+restrict_ssh() {
+  local others rules allow=()
+  others=$(effective_ssh_rules root)
+  rm -f "$OLD_SSH_RULES"
+  if [[ -e $SSH_RULES ]]; then cp -p "$SSH_RULES" "$OLD_SSH_RULES"; fi
+
+  ssh_changed='file'
+  put_file 0644 "$SSH_RULES" ssh_rules
+  rules=$(effective_ssh_rules sidus)
+  # Only where the server already limits who can log in
+  if grep -q '^allowusers ' <<<"$rules"; then allow+=("AllowUsers sidus"); fi
+  if grep -q '^allowgroups ' <<<"$rules"; then allow+=("AllowGroups sidus"); fi
+  if ((${#allow[@]} > 0)); then
+    put_file 0644 "$SSH_RULES" ssh_rules "${allow[@]}"
+    rules=$(effective_ssh_rules sidus)
+  fi
+
+  sshd -t || die "sshd does not accept the limits for the panel."
+  check_effective_rules "$rules"
+  [[ $(effective_ssh_rules root) == "$others" ]] || die "The limits for the panel would also change how others log in."
+
+  ssh_changed='loaded'
+  load_ssh || die "sshd could not load the limits for the panel."
+}
+
+# check_effective_rules <rules for sidus>: every line of our file counts, and nothing refuses the user
+check_effective_rules() {
+  local name value
+  if grep -qx 'forcecommand none' <<<"$1"; then explain_include; fi
+
+  while read -r name value; do
+    if [[ $name == '#' || $name == Match ]]; then continue; fi
+    grep -qxF "${name,,} $value" <<<"$1" || die "Another Match in the SSH configuration of this server" \
+      "comes first and also applies to the user sidus, who needs: $name $value" \
+      "Exclude sidus from that Match, then run this again."
+  done <"$SSH_RULES"
+
+  # shortcut: rules for one address (sidus@192.0.2.1) are not looked at, because we do not know the panel's address
+  while read -r name value; do
+    # shellcheck disable=SC2053 # it is a pattern, for sshd too
+    if [[ $name == denyusers && sidus == $value ]]; then refuse_denied DenyUsers "$value"; fi
+    # shellcheck disable=SC2053
+    if [[ $name == denygroups && sidus == $value ]]; then refuse_denied DenyGroups "$value"; fi
+  done <<<"$1"
+}
+
+refuse_denied() {
+  die "The SSH configuration of this server refuses the user sidus, because of: $1 $2" \
+    "Change that, then run this again."
+}
+
+# load_ssh: makes sshd read its files again; who is connected stays connected
+load_ssh() {
+  local was_running='' failed=''
+  if systemctl is-active -q ssh; then was_running=yes; fi
+  systemctl try-reload-or-restart ssh || failed=yes
+
+  # With ssh.socket, sshd may start only when somebody connects. Where it was running, it restarts itself after systemctl
+  # has answered, and stops for good if the administrator had changed, but not loaded, something that "sshd -t" does
+  # not notice, like an address that this server does not have.
+  if [[ -n $was_running ]]; then
+    sleep 2
+    if ! systemctl is-active -q ssh && ! systemctl start ssh; then
+      echo "SSH IS NOT RUNNING: it does not start with the settings of this server. Keep this session open," >&2
+      echo "look for the reason with: journalctl -u ssh, correct it, and start it with: systemctl start ssh" >&2
+      failed=yes
+    fi
+  fi
+  [[ -z $failed ]]
+}
+
+undo_ssh() {
+  if [[ -e $OLD_SSH_RULES ]]; then mv -fT "$OLD_SSH_RULES" "$SSH_RULES"; else rm -f "$SSH_RULES"; fi
+  if [[ $ssh_changed == loaded ]]; then load_ssh; fi
+  echo "The SSH configuration files are again as they were before." >&2
+}
+
 install_all() {
   create_apps_dir # first: it is the only step that can fail because of the line
   stopped_halfway="The setup stopped halfway. Solve the problem shown above and run it again, or undo it with --remove."
+  create_user # before the folder, which is recognised as ours by its user
   install -d -o root -g root -m 0755 "$CONFIG_DIR" "$CONFIG_DIR/.ssh"
-  create_user
+  restrict_ssh
 
   put_file 0755 "$GATE" gate_script
   put_file 0755 "$CONTAINERS" containers_script
@@ -312,34 +471,43 @@ install_all() {
       "sidus ALL=(${docker_user:-root}) NOPASSWD: $CONTAINERS \"\""
   fi
 
-  # Last, because from here on the panel can log in: whatever limits it must already be in place
+  # Last, because from here on the panel can log in: whatever limits it must already be in place.
+  # command= is for the day when somebody removes our sshd file: the key still cannot open a shell.
   put_file 0644 "$CONFIG_DIR/.ssh/authorized_keys" \
-    echo "restrict${from:+,from=\"$from\"} ssh-ed25519 $key sidus-control"
+    echo "restrict,command=\"$GATE\"${from:+,from=\"$from\"} ssh-ed25519 $key sidus-control"
+  ssh_changed=''
   stopped_halfway=''
 }
 
 remove_all() {
-  local apps_dir='' file ours=()
+  local apps_dir='' file our_dir='' ours=()
   refuse_other_sidus_user
 
   # Each file is recognised by its content, so that they are found also if the user and /etc/sidus are gone
   for file in "$SUDOERS" "$GATE" "$CONTAINERS" "$INSTALLED_COPY"; do
-    if grep -qsF "Installed by sidus-setup" "$file"; then ours+=("$file"); fi
+    if is_our_file "$file"; then ours+=("$file"); fi
   done
-  if [[ ! -d $CONFIG_DIR ]] && ! is_our_user && ((${#ours[@]} == 0)); then
+  if [[ -d $CONFIG_DIR ]] && is_our_config_dir; then our_dir=yes; fi
+  if [[ -z $our_dir ]] && ! is_our_user && ! is_our_file "$SSH_RULES" && ((${#ours[@]} == 0)); then
     echo "Sidus Control is not installed on this server: there is nothing to remove."
     return
   fi
-  if [[ -f $CONFIG_DIR/config ]]; then apps_dir=$(sed -n 's/^APPS_DIR=//p' "$CONFIG_DIR/config"); fi
+  if [[ -n $our_dir && -f $CONFIG_DIR/config ]]; then apps_dir=$(sed -n 's/^APPS_DIR=//p' "$CONFIG_DIR/config"); fi
 
   stopped_halfway="The removal stopped halfway. Solve the problem shown above and run it again."
-  rm -rf "$CONFIG_DIR/.ssh" # first, so that the panel cannot log in again
+  # First, so that the panel cannot log in again
+  if [[ -n $our_dir ]]; then rm -rf "$CONFIG_DIR/.ssh"; fi
   if is_our_user; then
     if pkill -KILL -u sidus; then sleep 1; fi
     userdel sidus
   fi
   rm -f "${ours[@]}"
-  rm -rf "$CONFIG_DIR"
+  if [[ -n $our_dir ]]; then rm -rf "$CONFIG_DIR"; fi
+  # Last, so that the user was limited as long as it existed
+  if is_our_file "$SSH_RULES"; then
+    rm -f "$SSH_RULES"
+    load_ssh || echo "Warning: SSH did not load its settings again, for the reason shown above." >&2
+  fi
   stopped_halfway=''
 
   echo "Sidus Control was removed from this server."
@@ -348,27 +516,35 @@ remove_all() {
 
 on_exit() {
   local code=$?
-  rm -f "$unfinished_file"
+  # From here on nothing may stop us: not another Ctrl-C, not a terminal that is gone, not a tool that fails
+  trap '' INT TERM HUP PIPE
+  set +e
+  if [[ -n $ssh_changed ]]; then undo_ssh; fi
+  rm -f "$unfinished_file" "$OLD_SSH_RULES"
   if [[ -n $stopped_halfway ]]; then echo "$stopped_halfway" >&2; fi
   # A tool that failed ends the script with its own code, which could look like one of ours
   if ((code != 0)) && [[ -z $line_refused ]]; then exit 1; fi
 }
 
 main() {
+  local path
   trap on_exit EXIT
+  trap 'exit 1' INT TERM HUP PIPE
   case "$*" in
     '' | --yes)
       check_requirements
       read_line
       if [[ $docker == root && -n $apps_dir && ! -d $apps_dir ]]; then
-        only_root_can_change "$apps_dir" || ask_for_apps_dir
+        for path in "$apps_dir" "$(realpath -m -- "$apps_dir")"; do
+          only_root_can_change "$path" || ask_for_apps_dir
+        done
       fi
       show_summary
       warn_if_docker_is_missing
       if [[ $* != --yes ]]; then confirm; fi
       install_all
       echo "Done. The panel will show this fingerprint: compare the two before you accept it there."
-      echo "Host fingerprint: $(ssh-keygen -l -E sha256 -f "$HOST_KEY" | cut -d' ' -f2)"
+      echo "Host fingerprint: $host_fingerprint"
       ;;
     --remove)
       ((EUID == 0)) || die "This must run as root: sudo sidus-setup --remove"

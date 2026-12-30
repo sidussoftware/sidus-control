@@ -15,6 +15,7 @@ for path in /usr/local/bin/sidus-gate /usr/local/bin/sidus-containers /usr/local
 done
 assert_eq "root:root 440" "$(owner_and_mode /etc/sudoers.d/sidus)"
 assert_eq "root:root 644" "$(owner_and_mode /etc/sidus/config)"
+assert_eq "root:root 644" "$(owner_and_mode /etc/ssh/sshd_config.d/20-sidus.conf)"
 assert_eq "root:root 644" "$(owner_and_mode ~sidus/.ssh/authorized_keys)"
 assert_eq "" "$(find / -xdev \( -user sidus -o -group sidus \) -not -path '/proc/*')"
 assert_eq "" "$(find /etc /usr/local -name '.sidus.*')"
@@ -47,7 +48,7 @@ assert_fails as_sidus sudo -n id
 assert_eq 64 "$(status_of /usr/local/bin/sidus-containers x)"
 
 # The key, and that sshd accepts the file (StrictModes)
-assert_eq "restrict ssh-ed25519 $KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
+assert_eq "restrict,command=\"/usr/local/bin/sidus-gate\" ssh-ed25519 $KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
 [[ $(status_of ssh_as_panel status) != 255 ]] || fail "sshd refused the panel's key"
 
 # Rootless Docker: the folder belongs to its user, and sudo runs only as that user
@@ -63,7 +64,7 @@ assert_eq "APPS_DIR=/home/deploy/new/apps" "$(grep APPS_DIR /etc/sidus/config)"
 # from=: accepted from the right address, refused from any other
 READ_ONLY="sidus1 key=$KEY role=read-only docker=none"
 assert_eq 0 "$(status_of install_with "$READ_ONLY from=192.0.2.1,127.0.0.0/8")"
-assert_eq "restrict,from=\"192.0.2.1,127.0.0.0/8\" ssh-ed25519 $KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
+assert_eq "restrict,command=\"/usr/local/bin/sidus-gate\",from=\"192.0.2.1,127.0.0.0/8\" ssh-ed25519 $KEY sidus-control" "$(cat ~sidus/.ssh/authorized_keys)"
 [[ $(status_of ssh_as_panel status) != 255 ]] || fail "sshd refused the panel's key"
 assert_eq 0 "$(status_of install_with "$READ_ONLY from=192.0.2.1")"
 assert_eq 255 "$(status_of ssh_as_panel status)"
