@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, ApiError } from '../../api/client'
 import { useRefresh } from '../../api/queries'
+import type { Server } from '../../api/types'
 import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { GuideLink } from '../../components/GuideLink'
@@ -13,18 +14,25 @@ import { StatusLabel } from '../../components/StatusLabel'
  * Checks the connection, and stores the identity of the server once the owner has compared it. Each
  * check is asked for: a server refuses for a while an address that fails often.
  */
-export function ConfirmStep({ serverId, submitLabel }: { serverId: string; submitLabel: string }) {
+export function ConfirmStep({ server, submitLabel }: { server: Server; submitLabel: string }) {
+  // With a key: what was found at one address must not be confirmed for another, or for another server.
+  const place = [server.id, server.address, server.sshPort].join(' ')
+  return <Confirmation key={place} server={server} submitLabel={submitLabel} />
+}
+
+function Confirmation({ server, submitLabel }: { server: Server; submitLabel: string }) {
+  const path = `/servers/${server.id}`
   const { t } = useTranslation()
   const navigate = useNavigate()
   const refresh = useRefresh()
   const checkButton = useRef<HTMLButtonElement>(null)
   const check = useMutation({
     mutationFn: () =>
-      api<{ fingerprint: string }>(`/servers/${serverId}/probe`, { method: 'POST' }),
+      api<{ fingerprint: string; confirmed: boolean }>(`${path}/probe`, { method: 'POST' }),
   })
   const confirm = useMutation({
     mutationFn: (fingerprint: string) =>
-      api(`/servers/${serverId}/confirm`, {
+      api(`${path}/confirm`, {
         method: 'POST',
         body: JSON.stringify({ fingerprint }),
       }),
@@ -34,7 +42,9 @@ export function ConfirmStep({ serverId, submitLabel }: { serverId: string; submi
     },
   })
   const isBusy = check.isPending || confirm.isPending
-  const fingerprint = check.data?.fingerprint
+  // Once another server has answered, the panel reads nothing until a confirmation, even of this one.
+  const isSame = check.data?.confirmed && server.status !== 'HOST_KEY_CHANGED'
+  const fingerprint = isSame ? undefined : check.data?.fingerprint
   const error = check.error ?? confirm.error
 
   /** The buttons below go away, so the focus returns to the one that starts again. */
@@ -62,7 +72,11 @@ export function ConfirmStep({ serverId, submitLabel }: { serverId: string; submi
         <div role="status">
           {isBusy
             ? t(check.isPending ? 'confirm.checking' : 'confirm.confirming')
-            : fingerprint && <StatusLabel tone="ok">{t('confirm.checked')}</StatusLabel>}
+            : check.data && (
+                <StatusLabel tone="ok">
+                  {t(isSame ? 'confirm.same' : 'confirm.checked')}
+                </StatusLabel>
+              )}
         </div>
       </div>
       {error && <ErrorMessage error={error} />}
@@ -79,7 +93,7 @@ export function ConfirmStep({ serverId, submitLabel }: { serverId: string; submi
               aria-disabled={isBusy}
               onClick={() => {
                 if (isBusy) return
-                confirm.mutate(fingerprint, { onSuccess: () => navigate(`/servers/${serverId}`) })
+                confirm.mutate(fingerprint, { onSuccess: () => navigate(path) })
               }}
             >
               {submitLabel}

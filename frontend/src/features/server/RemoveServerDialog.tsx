@@ -67,11 +67,12 @@ export function RemoveServer({ server }: { server: Server }) {
             onChange={(event) => setTyped(event.target.value)}
           />
           {remove.error && <ErrorMessage error={remove.error} />}
-          <div className="actions">
-            <Button type="submit" className="button button-danger">
+          <div className="actions actions-result">
+            <Button type="submit" className="button button-danger" aria-disabled={remove.isPending}>
               {t('remove.submit')}
             </Button>
             <Button onClick={() => dialog.current!.close()}>{t('remove.cancel')}</Button>
+            <div role="status">{remove.isPending && t('remove.removing')}</div>
           </div>
           <div className="visually-hidden" aria-live="assertive" />
         </form>

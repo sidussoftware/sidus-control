@@ -99,8 +99,8 @@
     "pending": "The first values arrive within a minute.",
     "scriptOutdated": "The script on this server is old. Run the installer again.",
     "role": {
-      "APPS": "It can host apps in the folder {{appsDir}}.",
-      "READ_ONLY": "Read-only: it hosts no apps, and its containers cannot be changed from here."
+      "APPS": "Prepared to host apps in the folder {{appsDir}}.",
+      "READ_ONLY": "Read-only: it is not prepared to host apps."
     },
     "unconfirmed": "The panel does not read it until you confirm the fingerprint.",
     "continueAdding": "Continue adding it"
@@ -173,14 +173,16 @@
     },
     "dockerUser": "Docker user",
     "dockerUserHint": "The user of the server that runs Docker.",
-    "role": "What Sidus Control can do on this server",
+    "role": "Role of the server",
     "roles": {
-      "APPS": "Install and update apps",
+      "APPS": "Prepared to host apps",
       "READ_ONLY": "Only read the state of the server and its containers"
     },
+    "appsLater": "Installing and updating apps from the panel comes in a later version: for now the panel only reads.",
     "noDocker": "Without Docker, it can only read the state.",
     "appsDir": "Apps folder",
-    "appsDirHint": "It is also stored on the server. To change it you will have to run the installer again."
+    "appsDirHint": "It is also stored on the server. To change it you will have to run the installer again.",
+    "saving": "Saving."
   },
   "configLine": {
     "guide": "Follow the <guide>guide on GitHub</guide>. Always take the command from there, never from this page: this way the panel cannot change what you run as administrator.",
@@ -188,13 +190,16 @@
     "copy": "Copy the line",
     "copied": "Line copied.",
     "selected": "The line is selected, but the browser does not copy it: do it with Ctrl+C or ⌘C.",
-    "content": "It has only the public key of the panel and the choices made above. Nothing secret."
+    "content": "It has the public key of the panel, the choices made above and, only if you set them, the addresses that the panel connects from. Nothing secret.",
+    "retry": "Try again",
+    "asking": "Asking for it."
   },
   "confirm": {
     "when": "Do it when the installer has finished: after a few failed attempts the server may refuse the panel for some minutes.",
     "check": "Check the connection",
     "checking": "Checking: it can take half a minute. If you leave this page nothing happens, you can just check again.",
     "checked": "The connection works",
+    "same": "The connection works: it is the same server as before, there is nothing to confirm.",
     "compare": "Compare this fingerprint with the one shown by the installer. If they are different, cancel: another machine may be answering at that address.",
     "lost": "Do you no longer have the one of the installer? The <guide>guide</guide> explains how to see it again on the server.",
     "add": "The fingerprints match, add it",
@@ -205,7 +210,7 @@
   "identity": {
     "open": "Check and confirm",
     "title": "Check the identity of {{name}}",
-    "address": "The panel now looks for this server at {{address}}, port {{port}}. If the same server as before answers there, it goes on reading it, and there is nothing to confirm. If it has another identity, compare the new fingerprint here and confirm it.",
+    "address": "The panel now looks for this server at {{address}}, port {{port}}. Check the connection: if the same server as before answers there you have nothing to confirm, otherwise you compare the new fingerprint here.",
     "reinstalled": "If you reinstalled it, first run the installer there with a <line>new configuration line</line>."
   },
   "edit": {
@@ -218,6 +223,7 @@
     "line": "New configuration line",
     "lineHint": "To change how Docker runs, the role or the folder, and to update the script. It starts from what the server reports now. The history stays. It has effect only when you run the installer again on the server and paste the line there.",
     "createLine": "Create the line",
+    "creating": "Creating the line.",
     "lineReady": "The line is ready, below."
   },
   "remove": {
@@ -228,6 +234,7 @@
     "type": "To confirm, type {{name}}",
     "mismatch": "The name does not match.",
     "submit": "Remove and delete the history",
+    "removing": "Removing.",
     "cancel": "Cancel"
   },
   "activity": {

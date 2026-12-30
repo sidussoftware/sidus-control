@@ -1,3 +1,4 @@
+import { Fragment, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FieldErrors } from '../../api/client'
 import { Field } from '../../components/Field'
@@ -12,6 +13,7 @@ interface Props {
 /** What goes into the configuration line. */
 export function ServerSettingsFields({ values, errors, onChange }: Props) {
   const { t } = useTranslation()
+  const roleHint = useId()
   const { docker } = values
   const role = roleOf(values)
   return (
@@ -43,16 +45,24 @@ export function ServerSettingsFields({ values, errors, onChange }: Props) {
       <fieldset>
         <legend>{t('serverForm.role')}</legend>
         {(['APPS', 'READ_ONLY'] as const).map((value) => (
-          <label key={value} className="choice">
-            <input
-              type="radio"
-              name="role"
-              checked={role === value}
-              disabled={docker === 'NONE' && value === 'APPS'}
-              onChange={() => onChange({ role: value })}
-            />
-            <span>{t(`serverForm.roles.${value}`)}</span>
-          </label>
+          <Fragment key={value}>
+            <label className="choice">
+              <input
+                type="radio"
+                name="role"
+                checked={role === value}
+                disabled={docker === 'NONE' && value === 'APPS'}
+                aria-describedby={value === 'APPS' ? roleHint : undefined}
+                onChange={() => onChange({ role: value })}
+              />
+              <span>{t(`serverForm.roles.${value}`)}</span>
+            </label>
+            {value === 'APPS' && (
+              <p id={roleHint} className="hint choice-hint">
+                {t('serverForm.appsLater')}
+              </p>
+            )}
+          </Fragment>
         ))}
         {docker === 'NONE' && <p className="hint">{t('serverForm.noDocker')}</p>}
       </fieldset>

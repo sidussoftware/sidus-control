@@ -40,18 +40,18 @@ export function EditServerPage() {
       </div>
       <section className="step">
         <h2>{t('edit.identity')}</h2>
-        <IdentityForm server={server} />
+        <IdentityForm key={server.id} server={server} />
       </section>
       <section className="step">
         <h2>{t('edit.line')}</h2>
         <p>{t('edit.lineHint')}</p>
-        <SettingsForm server={server} />
+        <SettingsForm key={server.id} server={server} />
       </section>
       <section className="step">
         <h2>{t('remove.open')}</h2>
         <p>{t('remove.history')}</p>
         <div className="actions">
-          <RemoveServer server={server} />
+          <RemoveServer key={server.id} server={server} />
         </div>
       </section>
     </div>
@@ -92,10 +92,11 @@ function IdentityForm({ server }: { server: Server }) {
       />
       {server.confirmed && <p className="hint">{t('edit.moveHint')}</p>}
       {save.error && Object.keys(errors).length === 0 && <ErrorMessage error={save.error} />}
-      <div className="actions">
-        <Button type="submit" primary>
+      <div className="actions actions-result">
+        <Button type="submit" primary aria-disabled={save.isPending}>
           {t('edit.save')}
         </Button>
+        <div role="status">{save.isPending && t('serverForm.saving')}</div>
       </div>
     </form>
   )
@@ -140,9 +141,13 @@ function SettingsForm({ server }: { server: Server }) {
         <ServerSettingsFields values={values} errors={errors} onChange={change} />
         {create.error && Object.keys(errors).length === 0 && <ErrorMessage error={create.error} />}
         <div className="actions actions-result">
-          <Button type="submit">{t('edit.createLine')}</Button>
+          <Button type="submit" aria-disabled={create.isPending}>
+            {t('edit.createLine')}
+          </Button>
           <div role="status">
-            {line && <StatusLabel tone="ok">{t('edit.lineReady')}</StatusLabel>}
+            {create.isPending
+              ? t('edit.creating')
+              : line && <StatusLabel tone="ok">{t('edit.lineReady')}</StatusLabel>}
           </div>
         </div>
       </form>

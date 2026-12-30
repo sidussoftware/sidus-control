@@ -360,6 +360,11 @@ legend {
   color: var(--muted);
 }
 
+/* Under the text of its choice */
+.choice-hint {
+  margin: -8px 0 8px 30px;
+}
+
 .choice input {
   flex: none;
   width: 20px;

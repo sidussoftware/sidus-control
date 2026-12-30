@@ -2,7 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import type { Server } from '../../api/types'
-import { aHistory, aServer, expectAccessible, mockApi, renderApp, text } from '../../testing'
+import {
+  aHistory,
+  aServer,
+  expectAccessible,
+  goTo,
+  holdApi,
+  mockApi,
+  renderApp,
+  text,
+} from '../../testing'
 
 const LINE = 'sidus1 key=AAAAexample role=read-only docker=root'
 type Replies = Parameters<typeof mockApi>[0]
@@ -151,4 +160,58 @@ it('says why the server was not removed', async () => {
 
   const alert = await within(screen.getByRole('dialog')).findByRole('alert')
   expect(text(alert)).toContain('Il pannello ha avuto un problema')
+})
+
+it('never keeps what was typed for one server on the page of another', async () => {
+  const other = aServer({ id: 's2', name: 'web-02', address: '192.0.2.20' })
+  await editPage({}, { 'GET /servers/s2': { body: other } })
+  goTo('/servers/s2/edit')
+  await screen.findByRole('heading', { level: 1, name: 'Modifica web-02' })
+  goTo('/servers/s1/edit')
+  await screen.findByRole('heading', { level: 1, name: 'Modifica apps-01' })
+  await retype('Nome', 'typed-01')
+  await retype('Cartella delle app', '/srv/typed')
+  await click('Togli server')
+  await userEvent.type(field('Per confermare, scrivi apps-01'), 'typed')
+
+  goTo('/servers/s2/edit')
+
+  await screen.findByRole('heading', { level: 1, name: 'Modifica web-02' })
+  expect(field('Nome').value).toBe('web-02')
+  expect(field('Cartella delle app').value).toBe('/srv/apps')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await click('Togli server')
+  expect(field('Per confermare, scrivi web-02').value).toBe('')
+})
+
+it.each([
+  ['Salva', 'Salvataggio in corso.', 'PUT', '/servers/s1'],
+  ['Crea la riga', 'Creazione della riga in corso.', 'POST', '/servers/s1/config-line'],
+])('%s: says that it is working, and sends once', async (name, working, method, path) => {
+  const { sent } = await editPage()
+  const release = holdApi(path, method)
+  await click(name)
+  expect((await screen.findByText(working)).closest('[role="status"]')).not.toBeNull()
+  const button = screen.getByRole('button', { name })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(button)
+
+  release()
+  await waitFor(() => expect(screen.queryByText(working)).toBeNull())
+  expect(sent(method, path)).toHaveLength(1)
+})
+
+it('says that it is removing the server, and removes it once', async () => {
+  const { sent } = await editPage()
+  await click('Togli server')
+  const release = holdApi('/servers/s1', 'DELETE')
+  await userEvent.type(field('Per confermare, scrivi apps-01'), 'apps-01{Enter}')
+  await within(screen.getByRole('dialog')).findByText('Rimozione in corso.')
+  const button = screen.getByRole('button', { name: 'Togli e cancella lo storico' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(button)
+
+  release()
+  await waitFor(() => expect(window.location.pathname).toBe('/'))
+  expect(sent('DELETE')).toHaveLength(1)
 })

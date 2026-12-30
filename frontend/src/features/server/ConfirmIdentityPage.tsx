@@ -35,7 +35,7 @@ export function ConfirmIdentityPage() {
             components={{ line: <Link to={`/servers/${server.id}/edit`} /> }}
           />
         </p>
-        <ConfirmStep serverId={server.id} submitLabel={t('confirm.again')} />
+        <ConfirmStep server={server} submitLabel={t('confirm.again')} />
       </div>
     </div>
   )

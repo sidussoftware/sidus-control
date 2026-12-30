@@ -1,14 +1,20 @@
 import { useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Button } from '../../components/Button'
+import { useFocusOnChange } from '../../components/focus'
 import { GuideLink } from '../../components/GuideLink'
 import { StatusLabel } from '../../components/StatusLabel'
 
-/** The line for the installer. The command that runs it is only in the guide, never here. */
-export function ConfigLine({ line }: { line: string }) {
+/**
+ * The line for the installer. The command that runs it is only in the guide, never here.
+ *
+ * @param takesFocus when it takes the place of the button that had it
+ */
+export function ConfigLine({ line, takesFocus }: { line: string; takesFocus?: boolean }) {
   const { t } = useTranslation()
   const [result, setResult] = useState<'copied' | 'selected'>()
   const element = useRef<HTMLPreElement>(null)
+  const copyButton = useFocusOnChange<HTMLButtonElement>(line, takesFocus)
 
   async function copy() {
     setResult(undefined) // so that it is said again
@@ -32,7 +38,9 @@ export function ConfigLine({ line }: { line: string }) {
         {line}
       </pre>
       <div className="actions actions-result">
-        <Button onClick={copy}>{t('configLine.copy')}</Button>
+        <Button ref={copyButton} onClick={copy}>
+          {t('configLine.copy')}
+        </Button>
         <div role="status">
           {result && (
             <StatusLabel tone={result === 'copied' ? 'ok' : 'neutral'}>

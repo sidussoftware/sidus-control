@@ -8,11 +8,13 @@ import {
   aHistory,
   aServer,
   expectAccessible,
+  goTo,
   holdApi,
   mockApi,
   renderApp,
   text,
 } from '../../testing'
+import './ServerPage' // loaded on demand, with its charts: on a busy machine the first test would not wait enough
 
 const RANGES = ['1h', '6h', '24h', '7d', '30d']
 type Replies = Parameters<typeof mockApi>[0]
@@ -56,7 +58,7 @@ it('shows the server, its history and its containers', async () => {
   for (const part of [
     'Raggiungibile',
     '2 core, 3,8 GB di RAM, 38 GB di disco. Acceso da 21 giorni.',
-    'Può ospitare app nella cartella /srv/apps.',
+    'Preparato per ospitare app nella cartella /srv/apps.',
     'Ultimo aggiornamento alle ',
   ]) {
     expect(page).toContain(part)
@@ -115,10 +117,7 @@ it("never shows the charts of another server while a server's own load", async (
   await chart(/^CPU.*media 15%/)
   const release = holdApi('/servers/s2/metrics')
 
-  act(() => {
-    window.history.pushState(null, '', '/servers/s2')
-    window.dispatchEvent(new PopStateEvent('popstate'))
-  })
+  goTo('/servers/s2')
 
   await nameIs('proxy-01')
   expect(screen.queryByRole('application')).toBeNull()
@@ -241,7 +240,7 @@ it('has its own texts for a read-only server without Docker, with an old script'
     { 'GET /containers?serverId=s1': { body: [] } },
   )
 
-  expect(await screen.findByText(/^Sola lettura: non ospita app/)).toBeDefined()
+  expect(await screen.findByText(/^Sola lettura: non è preparato per ospitare app/)).toBeDefined()
   expect(screen.getByText(/^Docker non è installato/)).toBeDefined()
   expect(screen.getByText(/Rilancia l'installatore/)).toBeDefined()
 })

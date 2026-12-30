@@ -64,10 +64,11 @@ export function AddServerPage() {
             onChange={(change) => setSettings({ ...settings, ...change })}
           />
           {add.error && Object.keys(errors).length === 0 && <ErrorMessage error={add.error} />}
-          <div className="actions">
-            <Button type="submit" primary>
+          <div className="actions actions-result">
+            <Button type="submit" primary aria-disabled={add.isPending}>
               {t('addServer.continue')}
             </Button>
+            <div role="status">{add.isPending && t('serverForm.saving')}</div>
           </div>
         </form>
       </section>

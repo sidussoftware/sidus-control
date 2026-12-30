@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { setClock } from './api/clock'
@@ -66,12 +66,12 @@ export function mockApi(replies: Record<string, Reply | Reply[]>) {
 }
 
 /** From now on, the calls whose path has `part` get no answer until the returned function is called. */
-export function holdApi(part: string) {
+export function holdApi(part: string, method?: string) {
   const real = window.fetch
   let release = () => {}
   const released = new Promise<void>((resolve) => (release = resolve))
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (url.includes(part)) await released
+    if (url.includes(part) && (!method || method === (init?.method ?? 'GET'))) await released
     return real(url, init)
   })
   return release
@@ -92,6 +92,14 @@ export async function renderApp(path: string, language: Language = 'en', state: 
   await i18n.changeLanguage(language)
   window.history.replaceState(state && { usr: state, key: 'reloaded', idx: 0 }, '', path)
   return render(<App />)
+}
+
+/** To another address without a click, like the Back button: what is in memory stays. */
+export function goTo(path: string) {
+  act(() => {
+    window.history.pushState(null, '', path)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
 }
 
 /** What a screen reader is told on top of the focused element. */

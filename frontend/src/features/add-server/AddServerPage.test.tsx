@@ -8,6 +8,7 @@ import {
   announced,
   aServer,
   expectAccessible,
+  goTo,
   holdApi,
   mockApi,
   renderApp,
@@ -37,7 +38,7 @@ async function open(path: string, replies: Replies = {}, language: Language = 'i
     'POST /servers': { status: 201, body: { id: 's1', configLine: LINE } },
     'GET /servers/s1': { body: pending() },
     'POST /servers/s1/config-line': { body: { configLine: LINE } },
-    'POST /servers/s1/probe': { body: { fingerprint: FINGERPRINT } },
+    'POST /servers/s1/probe': { body: { fingerprint: FINGERPRINT, confirmed: false } },
     'POST /servers/s1/confirm': { status: 204 },
     'GET /containers?serverId=s1': { body: [] },
     'GET /servers/s1/metrics?range=24h': { body: aHistory([10, 20]) },
@@ -113,8 +114,9 @@ it('sends the docker user and the folder when they are asked', async () => {
 it('without docker only read-only is possible', async () => {
   const { sent } = await open('/servers/new')
   await describe()
-  const apps = screen.getByRole<HTMLInputElement>('radio', { name: /^Installare e aggiornare/ })
+  const apps = screen.getByRole<HTMLInputElement>('radio', { name: 'Preparato per ospitare app' })
   expect(apps.checked).toBe(true)
+  expect(describedBy(apps)).toMatch(/dal pannello arriverà in una versione futura/)
 
   await click('Docker non è installato', 'radio')
 
@@ -361,4 +363,152 @@ it('confirms a changed identity again', async () => {
   await waitFor(() => expect(window.location.pathname).toBe('/servers/s1'))
   expect(sent('POST', '/servers/s1/confirm')).toHaveLength(1)
   expect(announced()).toBe('')
+})
+
+it.each(['setup', 'confirm'])(
+  'never shows the fingerprint of one server on the page of another: %s',
+  async (step) => {
+    const known = (changes: Partial<Server>) => ({
+      body: aServer({ confirmed: step === 'confirm', ...changes }),
+    })
+    const { container, sent } = await open(`/servers/s2/${step}`, {
+      'GET /servers/s1': known({}),
+      'GET /servers/s2': known({ id: 's2', name: 'web-02', address: '192.0.2.20' }),
+      'POST /servers/s2/config-line': { body: { configLine: LINE } },
+    })
+    await checkButton()
+    expect(text(container)).toContain('192.0.2.20')
+    goTo(`/servers/s1/${step}`)
+    await waitFor(() => expect(text(container)).toContain('192.0.2.10'))
+    await check()
+    await screen.findByText(FINGERPRINT)
+
+    goTo(`/servers/s2/${step}`)
+
+    await waitFor(() => expect(text(container)).toContain('192.0.2.20'))
+    expect(screen.queryByText(FINGERPRINT)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Le impronte coincidono/ })).toBeNull()
+    expect(sent('POST', '/servers/s1/probe')).toHaveLength(1)
+  },
+)
+
+it.each([{ address: '192.0.2.11' }, { sshPort: 2222 }])(
+  'forgets the fingerprint when another tab changes where the server is: %o',
+  async (change) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await open('/servers/s1/setup', {
+      'GET /servers/s1': [{ body: pending() }, { body: pending() }, { body: pending(change) }],
+    })
+    await checkButton()
+    await screen.findByText(LINE)
+    await check()
+    await screen.findByText(FINGERPRINT)
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    await screen.findByText(String(Object.values(change)[0]))
+    expect(screen.queryByText(FINGERPRINT)).toBeNull()
+  },
+)
+
+it('has nothing to confirm when the server found is the same as before', async () => {
+  const { container } = await open('/servers/s1/confirm', {
+    'GET /servers/s1': { body: aServer({ status: 'UNREACHABLE', lastError: 'UNREACHABLE' }) },
+    'POST /servers/s1/probe': { body: { fingerprint: FINGERPRINT, confirmed: true } },
+  })
+  await check()
+
+  const result = await screen.findByText(/è lo stesso server di prima.*niente da confermare/)
+  expect(result.closest('[role="status"]')).not.toBeNull()
+  expect(screen.queryByText(FINGERPRINT)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Le impronte coincidono/ })).toBeNull()
+  await expectAccessible(container)
+})
+
+// For example after correcting a wrong address: the panel reads it again only once it is confirmed.
+it('still asks to confirm the same server after another one was found in its place', async () => {
+  await open('/servers/s1/confirm', {
+    'GET /servers/s1': { body: aServer({ status: 'HOST_KEY_CHANGED' }) },
+    'POST /servers/s1/probe': { body: { fingerprint: FINGERPRINT, confirmed: true } },
+  })
+  await check()
+
+  await screen.findByText(FINGERPRINT)
+  expect(screen.getByRole('button', { name: 'Le impronte coincidono, conferma' })).toBeDefined()
+  expect(screen.queryByText(/niente da confermare/)).toBeNull()
+})
+
+it('says that it is adding the server, and adds it once', async () => {
+  const { sent } = await open('/servers/new')
+  await describe()
+  const release = holdApi('/v1/servers', 'POST')
+  await click('Continua')
+  await screen.findByText('Salvataggio in corso.')
+  const button = screen.getByRole('button', { name: 'Continua' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(button)
+
+  release()
+  await screen.findByText(LINE)
+  expect(sent('POST', '/servers')).toHaveLength(1)
+})
+
+it('says that it is confirming, and confirms once', async () => {
+  const { sent } = await open('/servers/s1/confirm', { 'GET /servers/s1': { body: aServer() } })
+  await check()
+  await screen.findByText(FINGERPRINT)
+  const release = holdApi('/confirm')
+  await click('Le impronte coincidono, conferma')
+  await screen.findByText('Conferma in corso.')
+  await click('Le impronte coincidono, conferma')
+
+  release()
+  await waitFor(() => expect(window.location.pathname).toBe('/servers/s1'))
+  expect(sent('POST', '/servers/s1/confirm')).toHaveLength(1)
+})
+
+it('does not call back whoever has left during the confirmation', async () => {
+  const activities = 'GET /activities?page=0'
+  const { sent } = await open('/servers/s1/confirm', {
+    'GET /servers/s1': { body: aServer() },
+    [activities]: { body: { content: [], page: { number: 0, totalPages: 0 } } },
+  })
+  await check()
+  await screen.findByText(FINGERPRINT)
+  const release = holdApi('/confirm')
+  await click('Le impronte coincidono, conferma')
+  await click('Attività', 'link')
+  await screen.findByText('Nessuna attività.')
+
+  release()
+
+  // The page that is open asks again: the confirmation has arrived, and is over.
+  await waitFor(() => expect(sent('GET', '/activities?page=0')).toHaveLength(2))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(sent('POST', '/servers/s1/confirm')).toHaveLength(1)
+  expect(window.location.pathname).toBe('/activity')
+})
+
+it('asks for the configuration line again when it did not arrive', async () => {
+  const failure = { status: 500, body: { code: 'INTERNAL_SERVER_ERROR' } }
+  const { container, sent } = await open('/servers/s1/setup', {
+    'POST /servers/s1/config-line': [failure, failure, { body: { configLine: LINE } }],
+  })
+  await screen.findByRole('alert')
+  await expectAccessible(container)
+  const retry = screen.getByRole('button', { name: 'Riprova' })
+  const release = holdApi('/config-line')
+  await userEvent.click(retry)
+  await screen.findByText('Richiesta in corso.')
+  await userEvent.click(retry)
+  expect(document.activeElement).toBe(retry)
+  release()
+  await screen.findByRole('alert')
+  expect(sent('POST', '/servers/s1/config-line')).toHaveLength(2)
+
+  await userEvent.click(retry)
+
+  expect(await screen.findByText(LINE)).toBeDefined()
+  // The button that had the focus is gone.
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copia la riga' }))
 })

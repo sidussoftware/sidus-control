@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useParams } from 'react-router'
 import { api } from '../../api/client'
 import { useServer } from '../../api/queries'
 import type { Server } from '../../api/types'
+import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { usePageTitle } from '../../components/usePageTitle'
 import { NoServer } from '../server/NoServer'
@@ -35,16 +37,16 @@ export function ContinueAddingPage() {
           <Link to={`/servers/${server.id}/edit`} className="button">
             {t('addServer.edit')}
           </Link>
-          <RemoveServer server={server} />
+          <RemoveServer key={server.id} server={server} />
         </div>
       </section>
       <section className="step">
         <h2>{t('addServer.install')}</h2>
-        <CurrentLine server={server} />
+        <CurrentLine key={server.id} server={server} />
       </section>
       <section className="step">
         <h2>{t('addServer.check')}</h2>
-        <ConfirmStep serverId={server.id} submitLabel={t('confirm.add')} />
+        <ConfirmStep server={server} submitLabel={t('confirm.add')} />
       </section>
     </div>
   )
@@ -74,6 +76,8 @@ function Summary({ server }: { server: Server }) {
 }
 
 function CurrentLine({ server }: { server: Server }) {
+  const { t } = useTranslation()
+  const [retried, setRetried] = useState(false)
   const path = `/servers/${server.id}`
   const line = useQuery({
     queryKey: ['config-line', server.id, settingsBody(settingsOf(server))],
@@ -86,6 +90,27 @@ function CurrentLine({ server }: { server: Server }) {
     },
     staleTime: Infinity, // it changes only with the settings
   })
-  if (line.data) return <ConfigLine key={line.data.configLine} line={line.data.configLine} />
-  return line.error && <ErrorMessage error={line.error} />
+  if (line.data) {
+    const { configLine } = line.data
+    return <ConfigLine key={configLine} line={configLine} takesFocus={retried} />
+  }
+  if (line.errorUpdateCount === 0) return null
+  return (
+    <>
+      {line.error && <ErrorMessage error={line.error} />}
+      <div className="actions actions-result">
+        <Button
+          aria-disabled={line.isFetching}
+          onClick={() => {
+            if (line.isFetching) return
+            setRetried(true)
+            void line.refetch()
+          }}
+        >
+          {t('configLine.retry')}
+        </Button>
+        <div role="status">{line.isFetching && t('configLine.asking')}</div>
+      </div>
+    </>
+  )
 }

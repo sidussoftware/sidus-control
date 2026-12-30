@@ -99,8 +99,8 @@
     "pending": "I primi valori arrivano entro un minuto.",
     "scriptOutdated": "Lo script su questo server è vecchio. Rilancia l'installatore.",
     "role": {
-      "APPS": "Può ospitare app nella cartella {{appsDir}}.",
-      "READ_ONLY": "Sola lettura: non ospita app e i container non si possono modificare da qui."
+      "APPS": "Preparato per ospitare app nella cartella {{appsDir}}.",
+      "READ_ONLY": "Sola lettura: non è preparato per ospitare app."
     },
     "unconfirmed": "Il pannello non lo legge finché non confermi l'impronta.",
     "continueAdding": "Continua l'aggiunta"
@@ -173,14 +173,16 @@
     },
     "dockerUser": "Utente di Docker",
     "dockerUserHint": "L'utente del server con cui gira Docker.",
-    "role": "Cosa può fare Sidus Control su questo server",
+    "role": "Ruolo del server",
     "roles": {
-      "APPS": "Installare e aggiornare app",
+      "APPS": "Preparato per ospitare app",
       "READ_ONLY": "Solo leggere lo stato di server e container"
     },
+    "appsLater": "Installare e aggiornare app dal pannello arriverà in una versione futura: per ora il pannello legge soltanto.",
     "noDocker": "Senza Docker si può solo leggere lo stato.",
     "appsDir": "Cartella delle app",
-    "appsDirHint": "Viene salvata anche sul server. Per cambiarla dovrai rilanciare l'installatore."
+    "appsDirHint": "Viene salvata anche sul server. Per cambiarla dovrai rilanciare l'installatore.",
+    "saving": "Salvataggio in corso."
   },
   "configLine": {
     "guide": "Segui la <guide>guida su GitHub</guide>. Prendi il comando sempre da lì, mai da questa pagina: così il pannello non può cambiare ciò che lanci come amministratore.",
@@ -188,14 +190,17 @@
     "copy": "Copia la riga",
     "copied": "Riga copiata.",
     "selected": "La riga è selezionata, ma il browser non la copia: fallo tu con Ctrl+C o ⌘C.",
-    "content": "Contiene solo la chiave pubblica del pannello e le scelte fatte qui sopra. Nessun segreto."
+    "content": "Contiene la chiave pubblica del pannello, le scelte fatte qui sopra e, solo se li hai impostati, gli indirizzi da cui il pannello si collega. Nessun segreto.",
+    "retry": "Riprova",
+    "asking": "Richiesta in corso."
   },
   "confirm": {
     "when": "Fallo quando l'installatore ha finito: dopo alcuni tentativi falliti il server può rifiutare il pannello per qualche minuto.",
     "check": "Verifica collegamento",
     "checking": "Verifica in corso: può durare mezzo minuto. Se lasci la pagina non succede nulla, basterà rifarla.",
     "checked": "Collegamento riuscito",
-    "compare": "Confronta questa impronta con quella mostrata dall'installatore. Se sono diverse, annulla: a quell'indirizzo può rispondere un'altra macchina.",
+    "same": "Collegamento riuscito: è lo stesso server di prima, non c'è niente da confermare.",
+    "compare": "Confronta questa impronta con quella mostrata dall'installatore. Se sono diverse, annulla: a quell'indirizzo potrebbe rispondere un'altra macchina.",
     "lost": "Non hai più quella dell'installatore? La <guide>guida</guide> spiega come rivederla sul server.",
     "add": "Le impronte coincidono, aggiungi",
     "again": "Le impronte coincidono, conferma",
@@ -205,7 +210,7 @@
   "identity": {
     "open": "Verifica e conferma",
     "title": "Verifica l'identità di {{name}}",
-    "address": "Ora il pannello cerca questo server a {{address}}, porta {{port}}. Se lì risponde lo stesso server di prima, continua a leggerlo e la conferma non serve. Se ha un'altra identità, confronta qui la nuova impronta e confermala.",
+    "address": "Ora il pannello cerca questo server a {{address}}, porta {{port}}. Verifica il collegamento: se lì risponde lo stesso server di prima non devi confermare niente, altrimenti confronti qui la nuova impronta.",
     "reinstalled": "Se l'hai reinstallato, prima lancia lì l'installatore con una <line>nuova riga di configurazione</line>."
   },
   "edit": {
@@ -218,6 +223,7 @@
     "line": "Nuova riga di configurazione",
     "lineHint": "Serve per cambiare come gira Docker, il ruolo o la cartella, e per aggiornare lo script. Si parte da ciò che il server dichiara adesso. Lo storico resta. Ha effetto solo quando rilanci l'installatore sul server e incolli lì la riga.",
     "createLine": "Crea la riga",
+    "creating": "Creazione della riga in corso.",
     "lineReady": "La riga è pronta, qui sotto."
   },
   "remove": {
@@ -228,6 +234,7 @@
     "type": "Per confermare, scrivi {{name}}",
     "mismatch": "Il nome non corrisponde.",
     "submit": "Togli e cancella lo storico",
+    "removing": "Rimozione in corso.",
     "cancel": "Annulla"
   },
   "activity": {
@@ -272,7 +279,7 @@
     "UNREACHABLE": "Il server non risponde. Controlla l'indirizzo, la porta SSH e il firewall.",
     "ROOTLESS_SUBNET": "Se il pannello gira in Docker rootless, non può raggiungere gli indirizzi che iniziano con 10.0.2. Usa un altro indirizzo del server.",
     "KEY_REJECTED": "Il server risponde ma non fa entrare il pannello. Lancia lì l'installatore con la riga di configurazione di questo server.",
-    "HOST_KEY_CHANGED": "L'identità del server è cambiata. È normale se lo hai reinstallato o hai cambiato le sue chiavi SSH: allora verifica e conferma la nuova impronta. Altrimenti può rispondere un'altra macchina al suo posto: scopri perché prima di confermare. Fino ad allora il pannello non lo legge.",
+    "HOST_KEY_CHANGED": "L'identità del server è cambiata. È normale se lo hai reinstallato o hai cambiato le sue chiavi SSH: allora verifica e conferma la nuova impronta. Altrimenti potrebbe rispondere un'altra macchina al suo posto: scopri perché prima di confermare. Fino ad allora il pannello non lo legge.",
     "SCRIPT_FAILED": "Il pannello è entrato nel server, ma lo script non ha funzionato o ci ha messo troppo. Riprova, o rilancia l'installatore.",
     "INVALID_RESPONSE": "Il pannello non capisce la risposta del server. Rilancia l'installatore della stessa versione del pannello.",
     "DOCKER_UNREACHABLE": "Docker non risponde su questo server: i container non si possono leggere. Controlla lì che Docker sia acceso.",
