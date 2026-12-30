@@ -36,10 +36,9 @@ without the `v`:
 
 ```bash
 VERSION=0.1.0
-mkdir -p ~/sidus-control
-cd ~/sidus-control
-curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/compose.yaml"
-curl -fL -o .env "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/env.example"
+mkdir -p ~/sidus-control && cd ~/sidus-control &&
+  curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/compose.yaml" &&
+  curl -fL -o .env "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/env.example"
 ```
 
 Do not repeat the last command later: it replaces your settings.
@@ -129,6 +128,7 @@ docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{e
 
 Create a file `compose.override.yaml` next to `compose.yaml`, with that name in place of `npm_default`:
 
+<!-- test: override -->
 ```yaml
 services:
   app:
@@ -209,8 +209,7 @@ The panel does not update itself.
 
    ```bash
    sed -i 's|^SIDUS_VERSION=.*|SIDUS_VERSION=0.2.0|' .env
-   docker compose pull
-   docker compose up -d --wait
+   docker compose pull && docker compose up -d --wait
    ```
 
 The servers keep working with the script that they already have. When it is time to run the installer on them again, the
@@ -227,10 +226,9 @@ access](#4-first-access) again. Your servers and their history stay.
 
 <!-- test: reset-account -->
 ```bash
-docker compose exec -T db psql -U sidus -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM accounts; DELETE FROM spring_session; COMMIT;"
-docker compose restart app
-docker compose up -d --wait
-docker compose logs app | grep "setup code" | tail -n 1
+docker compose exec -T db psql -U sidus -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM accounts; DELETE FROM spring_session; COMMIT;" &&
+  docker compose restart app && docker compose up -d --wait &&
+  docker compose logs app | grep "setup code" | tail -n 1
 ```
 
 The last line shows the new setup code. The second `DELETE` closes the sessions that are still open: do not leave it
@@ -271,8 +269,9 @@ A panel that is off cannot tell you that it is off. Use a service outside your s
 
   Docker keeps trying to start the panel, so the same message can be there more than once. Correct `.env`, then run
   `docker compose up -d --wait`.
-- `password authentication failed for user "sidus"`, in the same log: `POSTGRES_PASSWORD` was changed after the first
-  start. Put the old one back.
+- `password authentication failed for user "sidus"`, in the same log: `POSTGRES_PASSWORD` is not the one of the first
+  start. Put the old one back. If you no longer have it, see [If you lost the
+  .env](backup-restore.md#if-you-lost-the-env).
 - `port is already allocated` or `address already in use`: another program uses port 8080. Choose another `PORT` in
   `.env`, and use it in the proxy too.
 

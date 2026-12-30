@@ -7,8 +7,8 @@ The panel is yours: the data stays on your machine. Sidus Software receives noth
 |---|---|---|
 | Username, password (only as a bcrypt hash), secret of the authenticator app (encrypted), language | To log in | Until you [delete the account](install.md#change-the-password-or-lost-phone-or-password) |
 | Username in an open session, and two cookies in the browser (`SESSION`, `XSRF-TOKEN`) | To stay logged in and protect the forms | The session ends 12 hours after the last activity, or when you log out |
-| IP address, date and time of each successful or failed login, and of each server added, changed or removed | To notice who tries to get in | 30 days; a cleanup runs every night |
-| IP addresses of failed logins, in memory | To block them for a while after 5 failures | 15 minutes or little more, and never after a restart |
+| IP address, date and time of each successful or failed login, of the creation of the account, and of each server added, changed, removed or whose identity was confirmed | To notice who tries to get in | 30 days; a cleanup runs every night |
+| IP address of each login or first access attempt, in memory | To block an address for 15 minutes after 5 failures | Until the first nightly cleanup at least 15 minutes after the attempt: at most 24 hours and 15 minutes. A restart of the panel deletes them all |
 
 What someone types as username or password in a failed login is not stored.
 

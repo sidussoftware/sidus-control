@@ -5,6 +5,7 @@ All the commands run in the folder of the panel, the one with `compose.yaml` and
 - [What to keep](#what-to-keep)
 - [Back up](#back-up)
 - [Restore](#restore)
+- [Move to a new machine](#move-to-a-new-machine)
 - [The SSH key](#the-ssh-key)
 - [If you lost the .env](#if-you-lost-the-env)
 
@@ -27,18 +28,16 @@ The panel can keep running.
 
 <!-- test: backup -->
 ```bash
-mkdir -p backups
-chmod 700 backups
-docker compose exec -T db pg_dump -U sidus -Fc --exclude-table-data='spring_session*' sidus > "backups/sidus-$(date +%F).dump"
+mkdir -p backups && chmod 700 backups &&
+  docker compose exec -T db pg_dump -U sidus -Fc --exclude-table-data='spring_session*' sidus > backups/unfinished &&
+  docker compose exec -T db pg_restore --list < backups/unfinished > /dev/null &&
+  mv backups/unfinished "backups/sidus-$(date +%F).dump" && ls -l backups
 ```
+
+At the end it lists your backups: **if that list does not appear, the backup failed,** for the reason shown above it. An
+earlier backup is replaced only by a new one that is complete and can be read.
 
 The open logins (`spring_session`) are left out: somebody who finds the backup could use them to get in.
-
-Check that the file can be read. This prints a list of what is in it:
-
-```bash
-docker compose exec -T db pg_restore --list < "backups/sidus-$(date +%F).dump"
-```
 
 **Copy the file to another machine.** A backup on the same disk is lost together with the panel.
 
@@ -46,39 +45,55 @@ To do it every night, open the list of scheduled commands with `crontab -e` and 
 the backups older than 30 days:
 
 ```
-15 3 * * * cd ~/sidus-control && docker compose exec -T db pg_dump -U sidus -Fc --exclude-table-data='spring_session*' sidus > "backups/sidus-$(date +\%F).dump" && find backups -name '*.dump' -mtime +30 -delete
+15 3 * * * cd ~/sidus-control && docker compose exec -T db pg_dump -U sidus -Fc --exclude-table-data='spring_session*' sidus > backups/unfinished && mv backups/unfinished "backups/sidus-$(date +\%F).dump" && find backups -name '*.dump' -mtime +30 -delete
 ```
 
 ## Restore
 
-This replaces everything in the panel with what is in the backup.
+This replaces everything in the panel with what is in the backup. On a new machine, first follow [Move to a new
+machine](#move-to-a-new-machine).
 
-**On a new machine:** first follow [steps 1 and 3 of the installation](install.md#1-download-and-fill-in-the-settings),
-with the same version that made the backup or a newer one. Use your old `.env` instead of making new secrets, and do not
-start the panel yet. Copy the backup into the folder `backups`.
-
-Choose the file:
+Choose the file. The second command shows it, with its date and size:
 
 ```bash
 export backup=backups/sidus-2026-12-30.dump
+ls -l "$backup"
 ```
 
-Then, in the same terminal:
+Then, in the same terminal, paste all of this:
 
 <!-- test: restore -->
 ```bash
-docker compose up -d --wait db
-docker compose stop app
-docker compose exec -T db dropdb -U sidus --force --if-exists sidus
-docker compose exec -T db createdb -U sidus sidus
-docker compose exec -T db pg_restore -U sidus -d sidus --exit-on-error < "$backup"
-docker compose up -d --wait
+docker compose up -d --wait db &&
+  docker compose exec -T db dropdb -U sidus --if-exists sidus_new &&
+  docker compose exec -T db createdb -U sidus sidus_new &&
+  docker compose exec -T db pg_restore -U sidus -d sidus_new --exit-on-error < "$backup" &&
+  docker compose stop app &&
+  docker compose exec -T db psql -U sidus -d postgres -v ON_ERROR_STOP=1 \
+    -c "DROP DATABASE IF EXISTS sidus WITH (FORCE)" -c "ALTER DATABASE sidus_new RENAME TO sidus" &&
+  docker compose up -d --wait && echo "Restored: $backup"
 ```
 
-Log in with the username, password and authenticator app of the time of the backup. On a new machine, you now have to
-[let the panel into the servers again](#the-ssh-key).
+It first restores into a new database, and puts that in place of the old one only if the whole backup was read. If the
+last line is not `Restored: …`, look at the error above it. With a file that is missing or damaged, nothing has changed
+and the panel is still running.
+
+Log in with the username, password and authenticator app of the time of the backup.
 
 Try a restore once, before you need it.
+
+## Move to a new machine
+
+1. Follow [step 1 of the installation](install.md#1-download-and-fill-in-the-settings), with the version that made the
+   backup or a newer one. Use your old `.env` in place of the new one, and copy `compose.override.yaml` too if you have
+   one. Do not start the panel yet.
+2. Two settings in `.env` can belong to the old machine: `BIND_ADDRESS`, if it is not `127.0.0.1`, and
+   `PANEL_ADDRESSES`, if it is not empty. Write the [addresses of the new
+   one](add-server.md#accept-the-panel-only-from-its-address): with the old ones, Docker cannot start the panel, or the
+   servers refuse it.
+3. Copy the backup into the folder `backups` and [restore it](#restore). This also starts the panel.
+4. [Put HTTPS in front of it](install.md#3-put-https-in-front-of-it).
+5. [Let the panel into the servers again](#the-ssh-key): it has a new key.
 
 ## The SSH key
 
@@ -97,10 +112,29 @@ The history stays, with a gap for the time in between.
 
 ## If you lost the .env
 
-You can still use the backup. Make a new `.env` as in the [installation](install.md#1-download-and-fill-in-the-settings)
-and restore. The panel can no longer read the secret of your authenticator app, so [delete the account and do the first
-access again](install.md#change-the-password-or-lost-phone-or-password). The servers and their history stay.
+First make a new `.env` as in [step 1 of the installation](install.md#1-download-and-fill-in-the-settings), with the
+version that you were using. Do not start the panel yet.
 
-If only the `.env` is gone but the database is still in its Docker volume, make a backup first: that does not need the
-lost password. Then `docker compose down -v` deletes the old database **and the SSH key**, and you go on as on a new
-machine.
+**If the machine of the panel is lost too,** go on with [Move to a new machine](#move-to-a-new-machine), with the new
+`.env` in place of the old one.
+
+**If the database is still in its Docker volume,** you lose nothing. Start only the database:
+
+<!-- test: lost-env-database -->
+```bash
+docker compose up -d --wait db
+```
+
+[Make a backup](#back-up) now: it does not need the lost password. Go on only if the list of the backups appears. Then
+give the database the new password of the new `.env`, and start the panel:
+
+<!-- test: lost-env-password -->
+```bash
+echo "ALTER USER sidus PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)';" |
+  docker compose exec -T db psql -U sidus -v ON_ERROR_STOP=1 &&
+  docker compose up -d --wait
+```
+
+In both cases the panel can no longer read the secret of your authenticator app, because `APP_ENCRYPTION_KEY` is new
+too: [delete the account and do the first access again](install.md#change-the-password-or-lost-phone-or-password). The
+servers and their history stay.

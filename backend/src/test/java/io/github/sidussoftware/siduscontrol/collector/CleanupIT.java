@@ -1,8 +1,13 @@
 package io.github.sidussoftware.siduscontrol.collector;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import io.github.sidussoftware.siduscontrol.IntegrationTest;
+import io.github.sidussoftware.siduscontrol.account.LoginThrottle;
+import io.github.sidussoftware.siduscontrol.activity.ActivityService;
+import io.github.sidussoftware.siduscontrol.metrics.MetricRepository;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +20,8 @@ class CleanupIT extends IntegrationTest {
 
   @Autowired private JdbcClient db;
   @Autowired private Cleanup cleanup;
+  @Autowired private MetricRepository metrics;
+  @Autowired private ActivityService activities;
 
   @Test
   void cleanupDeletesOlderThan30Days() {
@@ -48,6 +55,15 @@ class CleanupIT extends IntegrationTest {
       assertThat(db.sql("SELECT min(" + column + ") FROM " + table).query(Timestamp.class).single())
           .isEqualTo(Timestamp.from(limit));
     }
+  }
+
+  @Test
+  void cleanupAlsoForgetsTheAddressesOfOldLogins() {
+    LoginThrottle throttle = mock();
+
+    new Cleanup(metrics, activities, throttle, clock).run();
+
+    verify(throttle).forgetOldAddresses();
   }
 
   private void addServer(String name) {

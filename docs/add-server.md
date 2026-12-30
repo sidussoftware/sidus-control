@@ -96,7 +96,7 @@ Good to know:
 ## Accept the panel only from its address
 
 This is optional, and a good idea if the panel has a fixed address: the servers then refuse its key from anywhere else,
-so a stolen key is useless.
+so a stolen key works only from those addresses.
 
 Write the addresses in `.env`, in the folder of the panel, separated by commas:
 

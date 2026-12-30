@@ -7,7 +7,7 @@ services:
     image: ghcr.io/sidussoftware/sidus-control:${SIDUS_VERSION:?set it in .env}
     restart: unless-stopped
     environment:
-      DATABASE_URL: jdbc:postgresql://db:5432/sidus
+      DATABASE_URL: jdbc:postgresql://sidus-db:5432/sidus
       DATABASE_USER: sidus
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       APP_URL: ${APP_URL:?set it in .env}
@@ -38,6 +38,10 @@ services:
       POSTGRES_DB: sidus
       POSTGRES_USER: sidus
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    networks:
+      default:
+        # Not just "db": on the network of a proxy, that can be the database of another project
+        aliases: [sidus-db]
     volumes:
       - db-data:/var/lib/postgresql/data
     mem_limit: 256m

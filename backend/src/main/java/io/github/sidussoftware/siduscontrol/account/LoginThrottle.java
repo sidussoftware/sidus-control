@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /** At most 5 failed attempts in 15 minutes from the same address. */
 @Component
-class LoginThrottle {
+public class LoginThrottle {
 
   static final Duration WINDOW = Duration.ofMinutes(15);
 
@@ -55,6 +55,14 @@ class LoginThrottle {
     if (recent != null) {
       recent.pollLast();
     }
+  }
+
+  /** For the nightly cleanup: addresses without failures in the last 15 minutes. */
+  public synchronized void forgetOldAddresses() {
+    Instant now = clock.instant();
+    attempts
+        .values()
+        .removeIf(recent -> recent.isEmpty() || !recent.getLast().plus(WINDOW).isAfter(now));
   }
 
   static ApiException tooManyAttempts(Instant now, Instant end) {

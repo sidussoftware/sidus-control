@@ -97,4 +97,24 @@ class LoginThrottleTest {
     throttle.count("10.1.0.0");
     assertAllowed("203.0.113.1");
   }
+
+  @Test
+  void theCleanupForgetsAddressesWithoutRecentFailures() {
+    count("203.0.113.1", 1);
+    for (int i = 0; i < 5_000; i++) {
+      throttle.count("10.0." + i / 256 + "." + i % 256);
+    }
+    clock.advance(Duration.ofMinutes(15));
+    for (int i = 0; i < 4_999; i++) {
+      throttle.count("10.1." + i / 256 + "." + i % 256);
+      throttle.forgive("10.1." + i / 256 + "." + i % 256);
+    }
+    count("203.0.113.1", 5);
+
+    throttle.forgetOldAddresses();
+
+    // Still blocked. If the others were still remembered, one more would push the first one out.
+    throttle.count("10.2.0.0");
+    assertBlocked("203.0.113.1", "900");
+  }
 }

@@ -7,6 +7,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 folder=$(mktemp -d)
 export COMPOSE_PROJECT_NAME=sidus-install-test # never the containers and volumes of a real installation
+proxy=sidus-install-test-proxy # a network of its own, and a database on it
 output='' # of the last command that had to fail
 
 fail() {
@@ -22,6 +23,8 @@ on_exit() {
   fi
   cd / # without the .env, which can be incomplete
   docker compose -p "$COMPOSE_PROJECT_NAME" down -v >/dev/null 2>&1 || true
+  docker rm -fv "$proxy-db" >/dev/null 2>&1 || true
+  docker network rm "$proxy" >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
 trap on_exit EXIT
@@ -29,15 +32,23 @@ trap on_exit EXIT
 # assert_eq <expected> <actual>
 assert_eq() { [[ $1 == "$2" ]] || fail "expected '$1', got '$2'"; }
 
-# run_guide <file in docs/> <name>: runs the code block that follows <!-- test: name -->
-run_guide() {
-  local commands
-  commands=$(awk -v mark="<!-- test: $2 -->" '
+# guide_block <file in docs/> <name>: the code block that follows <!-- test: name -->
+guide_block() {
+  local block
+  block=$(awk -v mark="<!-- test: $2 -->" '
     $0 == mark { found = 1; next }
     found && /^```$/ { exit }
     found && !/^```/' "$root/docs/$1")
-  [[ -n $commands ]] || fail "docs/$1 has no block named $2"
-  bash -euo pipefail -c "$commands"
+  [[ -n $block ]] || fail "docs/$1 has no block named $2"
+  printf '%s\n' "$block"
+}
+
+# run_guide <file in docs/> <name>: as pasted into a terminal. A command that fails does not stop the next ones, and
+# a command that reads its input takes the lines that follow it.
+run_guide() {
+  local commands
+  commands=$(guide_block "$@")
+  bash <<<"$commands"
 }
 
 # set_env <variable> <value>
@@ -109,6 +120,14 @@ assert_eq "app 805306368 127.0.0.1:8080 | db 268435456 " "$(for service in app d
 done | paste -sd '|' | sed 's/|/ | /')"
 assert_eq 10001 "$(docker compose exec -T app id -u)"
 
+echo "== On the network of a proxy whose own database is called db too"
+docker network create "$proxy" >/dev/null
+docker run -d --name "$proxy-db" --network "$proxy" --network-alias db -e POSTGRES_PASSWORD=other postgres:17 >/dev/null
+guide_block install.md override | sed "s/npm_default/$proxy/" >compose.override.yaml
+docker compose up -d --wait
+db_host=$(docker compose exec -T app sh -c 'echo "$DATABASE_URL"' | sed 's|.*//\(.*\):.*|\1|')
+assert_eq 1 "$(docker compose exec -T app getent ahostsv4 "$db_host" | awk '{print $1}' | sort -u | wc -l)"
+
 echo "== Data and SSH key survive down and up"
 sql "INSERT INTO accounts (id, username, password_hash, totp_secret, last_totp_step, language)
   VALUES (gen_random_uuid(), 'test', 'x', 'x', 0, 'en');
@@ -127,6 +146,10 @@ echo "== Backup, and restore on an empty server"
 run_guide backup-restore.md backup
 export backup
 backup=$(ls backups/*.dump)
+good=$(sha256sum "$backup")
+docker compose stop db
+if output=$(run_guide backup-restore.md backup 2>&1); then fail "a backup without the database looks good"; fi
+assert_eq "$good" "$(sha256sum "$backup")"
 docker compose down -v
 run_guide backup-restore.md restore
 assert_eq "kept test 0" "$(sql "SELECT detail || ' ' || username || ' ' || (SELECT count(*) FROM spring_session) FROM activities, accounts")"
@@ -134,8 +157,32 @@ assert_eq "kept test 0" "$(sql "SELECT detail || ' ' || username || ' ' || (SELE
 
 echo "== A restore replaces what is there"
 sql "INSERT INTO activities (id, type) VALUES (gen_random_uuid(), 'LOGIN_FAILED')"
+good=$backup
+size=$(stat -c %s "$good")
+: >empty.dump
+head -c $((size / 2)) "$good" >half.dump
+head -c $((size * 9 / 10)) "$good" >almost.dump
+for backup in '' missing.dump empty.dump half.dump almost.dump; do
+  if output=$(run_guide backup-restore.md restore 2>&1); then fail "it restored '$backup'"; fi
+  assert_eq 2 "$(sql 'SELECT count(*) FROM activities')"
+  curl -fsS -o /dev/null http://127.0.0.1:8080/actuator/health || fail "'$backup' stopped the panel"
+done
+backup=$good
 run_guide backup-restore.md restore
 assert_eq kept "$(sql 'SELECT detail FROM activities')"
+
+echo "== Lost .env"
+key=$(ssh_key)
+cp "$root/install/.env.example" .env
+run_guide install.md settings
+set_env SIDUS_VERSION test
+set_env APP_URL https://panel.example.com
+docker compose stop
+run_guide backup-restore.md lost-env-database
+run_guide backup-restore.md backup
+run_guide backup-restore.md lost-env-password
+assert_eq kept "$(sql 'SELECT detail FROM activities')"
+assert_eq "$key" "$(ssh_key)"
 
 echo "== Lost password or phone"
 sql "INSERT INTO spring_session (primary_id, session_id, creation_time, last_access_time, max_inactive_interval, expiry_time)
