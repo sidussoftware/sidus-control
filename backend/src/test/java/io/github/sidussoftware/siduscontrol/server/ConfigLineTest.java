@@ -27,7 +27,7 @@ class ConfigLineTest {
 
   @BeforeAll
   static void createKey() {
-    key = new PanelKey(new AppProperties("http://localhost", null, keys, List.of()));
+    key = new PanelKey(new AppProperties("http://localhost", "0f".repeat(32), keys, List.of()));
   }
 
   private static List<String> invalidFields(ServerSettings settings) {

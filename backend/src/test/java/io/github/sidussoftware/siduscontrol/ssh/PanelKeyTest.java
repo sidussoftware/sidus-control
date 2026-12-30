@@ -18,7 +18,7 @@ class PanelKeyTest {
 
   private PanelKey start() {
     return new PanelKey(
-        new AppProperties("http://localhost", null, parent.resolve("ssh"), List.of()));
+        new AppProperties("http://localhost", "0f".repeat(32), parent.resolve("ssh"), List.of()));
   }
 
   private Path keyFile() {

@@ -103,7 +103,9 @@ class SecretCipherTest {
         .satisfies(failure -> assertNoValue(stackTrace(failure), key));
 
     // what the person starting the panel reads
-    assertThat(output).contains("APP_ENCRYPTION_KEY", "openssl rand -hex 32");
+    assertThat(output)
+        .contains("APPLICATION FAILED TO START", "APP_ENCRYPTION_KEY", "openssl rand -hex 32")
+        .doesNotContain("\tat ");
     assertNoValue(output.toString(), key);
   }
 

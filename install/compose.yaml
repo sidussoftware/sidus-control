@@ -1,0 +1,55 @@
+# Sidus Control. All settings are in the .env file next to this one.
+# To change something else, use a compose.override.yaml: this file is replaced by the one of a newer version.
+name: sidus-control
+
+services:
+  app:
+    image: ghcr.io/sidussoftware/sidus-control:${SIDUS_VERSION:?set it in .env}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/sidus
+      DATABASE_USER: sidus
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      APP_URL: ${APP_URL:?set it in .env}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set it in .env}
+      PANEL_ADDRESSES: ${PANEL_ADDRESSES:-}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    volumes:
+      - ssh-key:/data/ssh
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" } # without this, the logs fill the disk
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sidus
+      POSTGRES_USER: sidus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      # -h: while it creates the database, PostgreSQL answers only on its socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sidus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    logging: *logging
+
+volumes:
+  db-data:
+  ssh-key:

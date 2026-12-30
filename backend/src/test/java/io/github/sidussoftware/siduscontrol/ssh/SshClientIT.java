@@ -68,7 +68,7 @@ class SshClientIT {
 
   private static PanelKey panelKey(String directory) {
     return new PanelKey(
-        new AppProperties("http://localhost", null, keys.resolve(directory), List.of()));
+        new AppProperties("http://localhost", "0f".repeat(32), keys.resolve(directory), List.of()));
   }
 
   private static HostKey scan() {

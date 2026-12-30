@@ -8,6 +8,8 @@ Design and plan: `docs/superpowers/`.
 - Backend (in `backend/`): run `./mvnw spring-boot:run` · check `./mvnw verify` · format `./mvnw spotless:apply`
 - Frontend (in `frontend/`): run `npm run dev` · check `npm run lint && npm run typecheck && npm test && npm run build`
   · format `npm run format`
+- Installation (root): `install/test.sh`, after building its image as the file says. It runs the commands of the guides marked
+  `<!-- test: … -->`; try the others by hand when you change them
 
 ## Constraints
 
@@ -28,5 +30,6 @@ Design and plan: `docs/superpowers/`.
   edit an applied one; `ddl-auto: validate`.
 - Tests use a real PostgreSQL (Testcontainers), never H2. All checks above pass before every commit that touches them.
 - WCAG 2.2 AA; state is never shown by colour alone.
-- New configuration goes into `backend/.env.example` with a comment.
+- New configuration goes into `backend/.env.example` with a comment and, if whoever installs the panel needs it, into
+  `install/{compose.yaml,.env.example}`.
 - Conventional Commits. Pull requests, merges and releases only when asked.

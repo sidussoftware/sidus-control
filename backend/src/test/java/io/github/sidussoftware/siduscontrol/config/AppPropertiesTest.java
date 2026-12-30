@@ -12,6 +12,8 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 
 class AppPropertiesTest {
 
+  private static final String KEY = "0f".repeat(32);
+
   @EnableConfigurationProperties(AppProperties.class)
   static class Config {}
 
@@ -19,17 +21,16 @@ class AppPropertiesTest {
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
           .withUserConfiguration(Config.class)
-          .withPropertyValues("app.base-url=http://localhost", "app.ssh-key-dir=keys");
+          .withPropertyValues(
+              "app.base-url=http://localhost", "app.encryption-key=" + KEY, "app.ssh-key-dir=keys");
 
   @Test
   void panelAddressesDefaultToNoneAndTheKeyStaysOutOfToString() {
-    runner
-        .withPropertyValues("app.encryption-key=not-a-real-key")
-        .run(context -> {
-          var properties = context.getBean(AppProperties.class);
-          assertThat(properties.panelAddresses()).isEmpty();
-          assertThat(properties.toString()).doesNotContain("not-a-real-key");
-        });
+    runner.run(context -> {
+      var properties = context.getBean(AppProperties.class);
+      assertThat(properties.panelAddresses()).isEmpty();
+      assertThat(properties.toString()).doesNotContain(KEY);
+    });
   }
 
   @Test
@@ -39,6 +40,17 @@ class AppPropertiesTest {
         .run(context ->
             assertThat(context.getBean(AppProperties.class).panelAddresses())
                 .containsExactly("192.0.2.0/24", "2001:db8::1"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "panel.example.com", "https://", "https://panel.example.com/sidus"})
+  void aWrongAddressOfThePanelStopsTheStart(String address) {
+    runner
+        .withPropertyValues("app.base-url=" + address)
+        .run(context ->
+            assertThat(context.getStartupFailure())
+                .rootCause()
+                .hasMessageContainingAll("APP_URL", '"' + address + '"'));
   }
 
   @ParameterizedTest

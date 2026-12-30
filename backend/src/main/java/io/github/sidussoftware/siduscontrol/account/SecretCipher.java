@@ -26,13 +26,7 @@ public class SecretCipher {
   private final SecureRandom random = new SecureRandom();
 
   public SecretCipher(AppProperties properties) {
-    String hex = properties.encryptionKey();
-    // Checked here, not by bean validation: Spring Boot's report would print the rejected value.
-    if (hex == null || !hex.matches("[0-9a-fA-F]{64}")) {
-      throw new IllegalStateException(
-          "APP_ENCRYPTION_KEY must be 64 hex digits; make one with: openssl rand -hex 32");
-    }
-    key = new SecretKeySpec(HexFormat.of().parseHex(hex), "AES");
+    key = new SecretKeySpec(HexFormat.of().parseHex(properties.encryptionKey()), "AES");
   }
 
   /** Base64 of a random IV followed by the ciphertext and its tag. */
