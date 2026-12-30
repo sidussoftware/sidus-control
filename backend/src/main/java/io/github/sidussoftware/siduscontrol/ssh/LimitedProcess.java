@@ -88,7 +88,8 @@ final class LimitedProcess {
       signSeen.get(limit.toMillis(), TimeUnit.MILLISECONDS);
       return true;
     } catch (TimeoutException e) {
-      return false;
+      // Settled before the kill: a sign that is read later does not count.
+      return !signSeen.complete(false);
     }
   }
 

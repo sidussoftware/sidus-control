@@ -19,6 +19,7 @@ import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.cfg.MutableCoercionConfig;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.type.LogicalType;
 
 /**
  * Reads the answer of {@code status}, trusting nothing in it. Fields it does not know are ignored:
@@ -37,6 +38,10 @@ public class StatusParser {
           .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
           .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS)
           .withCoercionConfigDefaults(StatusParser::refuseOtherTypes)
+          // jq 1.6 writes 12345.00 as 12345.
+          .withCoercionConfig(
+              LogicalType.Float,
+              config -> config.setCoercion(CoercionInputShape.Integer, CoercionAction.TryConvert))
           .addModule(
               new SimpleModule()
                   .addDeserializer(Long.TYPE, new WholeNumber())

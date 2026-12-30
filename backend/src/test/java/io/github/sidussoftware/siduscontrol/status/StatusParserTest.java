@@ -217,6 +217,14 @@ class StatusParserTest {
     assertThat(report.network().rxBytes()).isEqualTo(123_456_789_012_345_680L);
   }
 
+  // jq 1.6 writes 12345.00 as 12345.
+  @ParameterizedTest
+  @CsvSource({"12345, 12345", "0, 0", "1.2345e4, 12345", "123.5, 123.5"})
+  void theUptimeCanBeAWholeNumber(String written, double uptimeSeconds) {
+    assertThat(parser.parse(ANSWER.replace("1814400.55", written)).uptimeSeconds())
+        .isEqualTo(uptimeSeconds);
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
