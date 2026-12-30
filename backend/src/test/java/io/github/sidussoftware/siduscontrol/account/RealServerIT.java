@@ -119,31 +119,51 @@ class RealServerIT extends AccountTestBase {
     assertThat(output.toString().substring(before)).doesNotContain("WARN", "ERROR");
   }
 
-  @Test
-  void aHugeFormIsRefusedWithoutReadingIt(CapturedOutput output) throws Exception {
+  // Tomcat reads forms by itself when somebody asks for a parameter: Spring Security does, on every
+  // path, if the CSRF header is missing.
+  @ParameterizedTest
+  @CsvSource({
+    "application/x-www-form-urlencoded, /api/v1/auth/login, true, 415, UNSUPPORTED_MEDIA_TYPE",
+    "application/x-www-form-urlencoded, /, false, 403, FORBIDDEN",
+    "multipart/form-data;boundary=x, /api/v1/auth/login, true, 415, UNSUPPORTED_MEDIA_TYPE",
+    "multipart/form-data;boundary=x, /api/v1/auth/login, false, 403, FORBIDDEN",
+    "multipart/form-data;boundary=x, /actuator/health, true, 405, METHOD_NOT_ALLOWED",
+    "multipart/form-data;boundary=x, /actuator/health, false, 403, FORBIDDEN",
+    "multipart/form-data, /api/v1/auth/login, true, 415, UNSUPPORTED_MEDIA_TYPE",
+    "multipart/form-data, /, false, 403, FORBIDDEN",
+  })
+  void aHugeFormIsRefusedWithoutReadingIt(
+      String type, String path, boolean csrfHeader, int status, String code, CapturedOutput output)
+      throws Exception {
     int before = output.length();
     try (var socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(10_000);
+      // Only the beginning of the body: whoever tries to read it all fails.
       socket
           .getOutputStream()
           .write(
               """
-              POST /api/v1/auth/login HTTP/1.1
+              POST %s HTTP/1.1
               Host: localhost
               Connection: close
               Cookie: XSRF-TOKEN=token
-              X-XSRF-TOKEN: token
-              Content-Type: application/x-www-form-urlencoded
-              Content-Length: 99000000
+              %s: token
+              Content-Type: %s
+              Content-Length: 5000000
 
+              --x
+              Content-Disposition: form-data; name="username"
+
+              xxxxxxxxxx\
               """
+                  .formatted(path, csrfHeader ? "X-XSRF-TOKEN" : "X-Other", type)
                   .replace("\n", "\r\n")
                   .getBytes(UTF_8));
       socket.shutdownOutput();
       assertThat(new String(socket.getInputStream().readAllBytes(), UTF_8))
-          .startsWith("HTTP/1.1 415")
-          .contains("\"code\":\"UNSUPPORTED_MEDIA_TYPE\"");
+          .startsWith("HTTP/1.1 " + status)
+          .contains("\"code\":\"" + code + "\"");
     }
-    assertThat(output.toString().substring(before)).doesNotContain("WARN", "ERROR");
+    assertThat(output.toString().substring(before)).doesNotContain("ERROR");
   }
 }

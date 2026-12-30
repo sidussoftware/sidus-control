@@ -39,6 +39,9 @@ spring:
         enabled: false # it reads forms, which nothing uses here, without any limit
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      enabled: false # there are no uploads: Tomcat would read them into memory, before the login
   web:
     locale: en # the interface translates, from the codes
     locale-resolver: fixed
