@@ -93,8 +93,9 @@ install_on "AuthorizedKeysFile none"
 install_on "AuthenticationMethods publickey,password"
 install_on "PubkeyAuthentication no"
 
-# The sshd file limits the panel's key also without the options in authorized_keys, and the other way round
+# The three limits work each on its own: the sshd file, the options in authorized_keys, the gate as the only shell
 install_on "PermitTunnel yes" "AcceptEnv *"
+usermod --shell /bin/bash sidus
 cp -p ~sidus/.ssh/authorized_keys /tmp/authorized_keys
 sed -i 's/^restrict[^ ]* //' ~sidus/.ssh/authorized_keys
 only_the_gate
@@ -103,12 +104,20 @@ cp -p /tmp/authorized_keys ~sidus/.ssh/authorized_keys
 mv "$SIDUS_CONF" /tmp/
 admin_sets
 only_the_gate
+usermod --shell /usr/local/bin/sidus-gate sidus
+sed -i 's/^restrict[^ ]* //' ~sidus/.ssh/authorized_keys
+for cmd in "" id status; do assert_eq 64 "$(exit_as_sidus "$cmd")"; done
 mv /tmp/20-sidus.conf "$SIDUS_CONF"
 
-# A Match that the installer cannot see, because it is only for one address: the shell and the gate are enough
+# A Match that the installer cannot see, because it is only for one address: the gate as shell is enough
 install_on "Match Address 127.0.0.2" "AcceptEnv *"
 nothing_escapes -b 127.0.0.2
 can_login other
+# Also where sh is bash: as the shell of sidus, it would run what SHELLOPTS and PS4 ask for
+sh=$(readlink /bin/sh)
+ln -sf bash /bin/sh
+nothing_escapes -b 127.0.0.2
+ln -sf "$sh" /bin/sh
 
 # The fingerprint is the one that sshd shows, also with a key elsewhere and an old .pub file next to it
 install -d -m 0700 /etc/ssh/own

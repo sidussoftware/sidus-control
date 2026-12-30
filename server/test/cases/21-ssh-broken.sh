@@ -70,8 +70,10 @@ can_run_as_sidus status
 bash "$SETUP" --remove >/dev/null
 admin_sets
 
-# not_loaded: the sshd that is running has forgotten our rules, so a key without limits opens a shell
+# not_loaded: the sshd that is running has forgotten our rules, so with a normal shell and a key without limits
+# any command works
 not_loaded() {
+  usermod --shell /bin/bash sidus
   install -m 0644 /tmp/panel-key.pub ~sidus/.ssh/authorized_keys
   assert_eq sidus "$(ssh_as_panel "id -un")"
   rm ~sidus/.ssh/authorized_keys

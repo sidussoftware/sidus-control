@@ -53,6 +53,7 @@ gate_script() {
   cat <<'GATE'
 #!/bin/bash -p
 # Installed by sidus-setup. The only program that the panel can run over SSH: it accepts "status" and nothing else.
+# It is also the shell of the user sidus, so it ignores its arguments and reads only SSH_ORIGINAL_COMMAND.
 # The panel may have chosen the environment: -p ignores BASH_ENV, SHELLOPTS and functions, the next line does the rest.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 set -euo pipefail
@@ -366,16 +367,14 @@ create_apps_dir() {
 }
 
 create_user() {
-  # sshd runs the gate through the user's shell. Unlike bash, sh runs nothing that a variable like BASH_ENV asks for.
-  # shortcut: where the administrator made sh a link to bash, SHELLOPTS and PS4 still work, and only the check of
-  # AcceptEnv helps; if that matters, make sidus-gate itself the shell
-  local shell=/bin/sh
+  # The gate is also the shell: sshd starts the forced command through the user's shell, and a normal one could run
+  # what the panel puts in variables like BASH_ENV
   if getent passwd sidus >/dev/null; then
-    [[ $(getent passwd sidus | cut -d: -f7) == "$shell" ]] || usermod --shell "$shell" sidus
+    [[ $(getent passwd sidus | cut -d: -f7) == "$GATE" ]] || usermod --shell "$GATE" sidus
     return
   fi
   # '*' is a password that nobody can type
-  useradd --system --user-group --no-create-home --home-dir "$CONFIG_DIR" --shell "$shell" --password '*' \
+  useradd --system --user-group --no-create-home --home-dir "$CONFIG_DIR" --shell "$GATE" --password '*' \
     --comment "Sidus Control" sidus
 }
 
@@ -480,11 +479,11 @@ undo_ssh() {
 install_all() {
   create_apps_dir # first: it is the only step that can fail because of the line
   stopped_halfway="The setup stopped halfway. Solve the problem shown above and run it again, or undo it with --remove."
+  put_file 0755 "$GATE" gate_script # before the user: it is their shell
   create_user # before the folder, which is recognised as ours by its user
   install -d -o root -g root -m 0755 "$CONFIG_DIR" "$CONFIG_DIR/.ssh"
   restrict_ssh
 
-  put_file 0755 "$GATE" gate_script
   put_file 0755 "$CONTAINERS" containers_script
   put_file 0755 "$INSTALLED_COPY" cat "${BASH_SOURCE[0]}"
   put_file 0644 "$CONFIG_DIR/config" printf '%s\n' "SCRIPT_VERSION=$SCRIPT_VERSION" "ROLE=$role" \
