@@ -51,3 +51,7 @@ Thumbs.db
 
 # Local panel data (SSH key)
 backend/data/
+
+# End to end check
+e2e/results/
+e2e/test-results/

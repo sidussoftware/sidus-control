@@ -10,6 +10,7 @@ Design and plan: `docs/superpowers/`.
   · format `npm run format`
 - Installation (root): `install/test.sh`, after building its image as the file says. It runs the commands of the guides marked
   `<!-- test: … -->`; try the others by hand when you change them
+- Everything together, in a browser (root): `e2e/run.sh`, with the same image. It takes about 5 minutes
 
 ## Constraints
 

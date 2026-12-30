@@ -1,0 +1,34 @@
+# Added to install/compose.yaml by run.sh: a server for the panel to read, and the Docker of that server.
+# Its containers are only those of the test, not those of this machine. The paths start from install/.
+services:
+  server: # systemd and sshd, as in server/test/run.sh
+    build:
+      context: ../server/test
+      args: { BASE: "ubuntu:24.04" }
+    image: sidus-server-test:ubuntu-24.04
+    privileged: true
+    cgroup: private
+    tmpfs: [/run, /tmp]
+    volumes:
+      - ../server/sidus-setup.sh:/sidus-setup.sh:ro
+      - docker-socket:/docker
+    healthcheck:
+      test: ["CMD-SHELL", "systemctl is-system-running | grep -qE 'running|degraded'"]
+      interval: 2s
+      retries: 30
+
+  docker:
+    image: docker:29-dind
+    command: dockerd --host=unix:///docker/docker.sock
+    privileged: true
+    environment:
+      DOCKER_HOST: unix:///docker/docker.sock
+    volumes:
+      - docker-socket:/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  docker-socket:

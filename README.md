@@ -60,5 +60,6 @@ cd frontend && npm ci && npm run dev
 | root        | `docker build -f backend/Dockerfile .`                        | Build the image               |
 | root        | `server/test/run.sh ubuntu:24.04`                             | Test the server installer     |
 | root        | `install/test.sh`                                             | Test the installation of the panel; the file says how to build its image first |
+| root        | `e2e/run.sh`                                                  | Test everything together in a browser; the same image is needed first |
 
 API docs (profile `dev` only): <http://localhost:8080/swagger-ui.html>
