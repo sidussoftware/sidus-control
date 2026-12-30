@@ -307,6 +307,11 @@ it('says so when a refresh or a range fails, and keeps the rest', async () => {
   await act(() => vi.advanceTimersByTimeAsync(30_000))
   expect(screen.getByRole('alert')).toBe(alert)
   expect(screen.queryByRole('application')).toBeNull()
+
+  // The error is that of this range, not of the next one, which is still loading.
+  holdApi('range=30d')
+  fireEvent.click(screen.getByRole('button', { name: '30 g' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
 it('offers a reload when the page itself breaks, as when its file is gone after an update', async () => {

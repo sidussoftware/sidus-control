@@ -31,7 +31,9 @@ function useLive<T>(path: string, keepWhile?: string): Live<T> & { isPlaceholder
     refetchInterval: 30_000,
     refetchIntervalInBackground: true, // the title of a hidden tab says how the servers are
     placeholderData: (previous, query) =>
-      keepWhile && String(query?.queryKey[0]).startsWith(keepWhile) ? previous : undefined,
+      keepWhile && !previous?.error && String(query?.queryKey[0]).startsWith(keepWhile)
+        ? previous
+        : undefined,
   })
   return { ...live, isPlaceholderData }
 }
