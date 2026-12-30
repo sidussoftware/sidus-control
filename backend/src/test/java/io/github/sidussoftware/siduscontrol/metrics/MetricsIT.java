@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.github.sidussoftware.siduscontrol.IntegrationTest;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,13 +19,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class MetricsIT extends IntegrationTest {
 
   @Autowired private JdbcClient db;
-  @Autowired private JsonMapper json;
+  @Autowired private TransactionOperations transaction;
+
+  // Not the application's, which reads only the small bodies of the requests.
+  private final JsonMapper json = new JsonMapper();
 
   private UUID server;
 
@@ -41,7 +44,7 @@ class MetricsIT extends IntegrationTest {
     db.sql(
             """
             INSERT INTO servers (id, name, address, ssh_port, role, docker, status)
-            VALUES (?, ?, ?, 22, 'READ_ONLY', 'NONE', 'OK')
+            VALUES (?, ?, ?, 22, 'READ_ONLY', 'NONE', 'PENDING')
             """)
         .params(id, name, name)
         .update();
@@ -131,8 +134,9 @@ class MetricsIT extends IntegrationTest {
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
 
+  // Rows and not milliseconds, which depend on what else the machine is doing.
   @Test
-  void metricsStayFastWith20Servers() throws Exception {
+  void noRequestReadsMoreSamplesThanItNeedsWith20Servers() throws Exception {
     for (int i = 2; i <= 20; i++) {
       addServer("server-" + i);
     }
@@ -151,13 +155,19 @@ class MetricsIT extends IntegrationTest {
     assertThat(rows).isEqualTo(864_000);
     db.sql("ANALYZE metric_samples").update();
 
-    assertFast(() -> metrics("30d"));
-    assertFast(() -> mvc.perform(get("/api/v1/servers").with(owner())).andExpect(status().isOk()));
-    assertFast(() ->
-        mvc.perform(delete("/api/v1/servers/" + server).with(owner()))
-            .andExpect(status().isNoContent()));
+    int ofOneServer = 43_200;
+    assertThat(samplesRead(() -> metrics("30d"))).isLessThanOrEqualTo(ofOneServer);
+    assertThat(
+            samplesRead(
+                () -> mvc.perform(get("/api/v1/servers").with(owner())).andExpect(status().isOk())))
+        .isLessThanOrEqualTo(20);
+    assertThat(
+            samplesRead(() ->
+                mvc.perform(delete("/api/v1/servers/" + server).with(owner()))
+                    .andExpect(status().isNoContent())))
+        .isLessThanOrEqualTo(ofOneServer);
     assertThat(db.sql("SELECT count(*) FROM metric_samples").query(Integer.class).single())
-        .isEqualTo(19 * 43_200);
+        .isEqualTo(19 * ofOneServer);
 
     db.sql("TRUNCATE metric_samples").update();
   }
@@ -166,9 +176,28 @@ class MetricsIT extends IntegrationTest {
     void send() throws Exception;
   }
 
-  private static void assertFast(Request request) throws Exception {
-    long start = System.nanoTime();
-    request.send();
-    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(500));
+  /** In one transaction, whose counters PostgreSQL gives at once and without those of others. */
+  private long samplesRead(Request request) {
+    return transaction.execute(status -> {
+      // The work of parallel processes would not be counted.
+      db.sql("SET LOCAL max_parallel_workers_per_gather = 0").update();
+      long before = samplesRead();
+      try {
+        request.send();
+      } catch (Exception e) {
+        throw new IllegalStateException(e);
+      }
+      return samplesRead() - before;
+    });
+  }
+
+  private long samplesRead() {
+    return db.sql(
+            """
+            SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables
+            WHERE relname = 'metric_samples'
+            """)
+        .query(Long.class)
+        .single();
   }
 }
