@@ -57,6 +57,8 @@ set_up_rootless() {
 
   systemctl disable --now docker.socket docker.service
   rm -f /var/run/docker.sock
+  # GitHub's runner sets these for its own user in /etc/environment, which gives them to the services of every user
+  sed -i '/^XDG_\(RUNTIME_DIR\|CONFIG_HOME\)=/d' /etc/environment
   useradd --create-home --shell /bin/bash "$user"
   uid=$(id -u "$user")
   loginctl enable-linger "$user"
@@ -64,8 +66,7 @@ set_up_rootless() {
   # A clean environment: the one of who runs this script can point to folders that the new user cannot use
   rootless=(runuser -u "$user" -- env -i "PATH=$PATH" "USER=$user" "HOME=/home/$user" "XDG_RUNTIME_DIR=/run/user/$uid"
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "DOCKER_HOST=unix:///run/user/$uid/docker.sock")
-  id "$user"; id runner; ls -ld /run/user /run/user/*; loginctl list-users; "${rootless[@]}" systemctl --user show-environment # debug
-  "${rootless[@]}" dockerd-rootless-setuptool.sh install || { journalctl "_UID=$uid" -n 60 --no-pager -o short; ls -ld /run/user /run/user/*; exit 1; } # debug
+  "${rootless[@]}" dockerd-rootless-setuptool.sh install
   d() { "${rootless[@]}" docker "$@"; }
   docker_fields="docker=rootless docker-user=$user"
 }
