@@ -1,6 +1,6 @@
 # Sidus Control, prima tappa: server e container
 
-Stato: **bozza, da approvare**. Nessun codice finché non è approvata.
+Stato: **approvato** il 30 dicembre 2026.
 
 Bozze delle schermate, con dati finti: [panoramica e dettaglio](bozze/schermate-1.png),
 [server che non risponde e aggiungi server](bozze/schermate-2.png), [server in sola lettura](bozze/schermate-3.png).
@@ -80,14 +80,14 @@ In un ambiente usa e getta (Ubuntu 24.04, OpenSSH 9.6); i test automatici lo rip
 - con `ForceCommand` passa solo l'operazione prevista; `stato; id`, `bash`, `stato $(id)` e i tunnel sono rifiutati;
 - la regola sudo permette solo lo script previsto e senza argomenti;
 - `AllowUsers` in un secondo file si somma a quello esistente; `sshd -T -C user=sidus` mostra le regole effettive;
-- da una rete rootless (`slirp4netns`, senza un container vero) la porta SSH della macchina ospite risponde;
+- un container vero raggiunge via SSH il server su cui gira, sia con Docker normale sia rootless. Con Docker normale
+  `sshd` vede l'indirizzo **interno del container** (per esempio `172.17.0.2`), con rootless quello del server;
+- su Ubuntu 24.04 SSH parte su richiesta (`ssh.socket`) e `systemctl reload ssh` fallisce se è fermo;
+  `systemctl try-reload-or-restart ssh` funziona su Ubuntu 22.04 e 24.04;
 - `from="<ip>"` nella chiave rifiuta i collegamenti da altri indirizzi.
 
 **Limite trovato:** se il pannello gira in Docker rootless, `slirp4netns` usa al suo interno `10.0.2.0/24` e i server con
 quegli indirizzi non sono raggiungibili. Il pannello non può saperlo in anticipo: lo spiega nel messaggio di errore.
-
-**Da provare prima di scrivere il resto:** un container vero che raggiunge via SSH il server su cui gira e un altro
-server, con Docker normale e rootless.
 
 ## 5. Come funziona
 
@@ -105,7 +105,7 @@ L'installatore crea:
 
 | File | A cosa serve |
 |---|---|
-| utente e gruppo `sidus` | Senza password e senza altri gruppi; chiave pubblica del pannello con `restrict` e, se indicato, `from="<ip del pannello>"` |
+| utente e gruppo `sidus` | Senza password e senza altri gruppi; chiave pubblica del pannello con `restrict` e, se indicato, `from="<indirizzi del pannello>"` (anche più di uno, per via del punto sopra) |
 | `/etc/ssh/sshd_config.d/20-sidus.conf` | `Match User sidus` con `ForceCommand /usr/local/bin/sidus-gate`, senza TTY né tunnel |
 | `/usr/local/bin/sidus-gate` | Accetta solo `status` (confronto esatto), legge `/proc` e `df`, stampa JSON |
 | `/usr/local/bin/sidus-containers` | Legge i container. Non accetta argomenti |
@@ -121,7 +121,7 @@ Tutti i file sono di `root` e modificabili solo da root.
 - Prima di ricaricare SSH: `sshd -t`, poi `sshd -T -C user=sidus` deve mostrare il comando limitato (se il server non
   legge `sshd_config.d`, non lo mostra). Se qualcosa non torna, l'installatore toglie il suo file, spiega il motivo e si ferma.
 - Le regole degli altri utenti devono risultare identiche prima e dopo, salvo l'aggiunta di `sidus`.
-- SSH si ricarica, non si riavvia: le sessioni aperte restano.
+- SSH si ricarica con `systemctl try-reload-or-restart`: le sessioni aperte restano.
 
 **Altre regole**
 - Bash e `jq`. Se manca un requisito, l'installatore dice quale e si ferma: non installa pacchetti.
