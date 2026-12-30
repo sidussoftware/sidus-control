@@ -16,14 +16,11 @@ public final class ContainerRules {
    */
   public static ContainerStatus evaluate(
       ContainerReport now, Instant lastAutoRestartAt, Instant at) {
-    // Comes first: between two crashes the container looks fine.
-    if (lastAutoRestartAt != null
-        && Duration.between(lastAutoRestartAt, at).compareTo(RECENT_RESTART) <= 0) {
-      return ContainerStatus.RESTARTING;
-    }
     return switch (now.state()) {
       case "restarting" -> ContainerStatus.RESTARTING;
-      case "running" -> running(now.health());
+      // Between two crashes a restart loop looks fine.
+      case "running" ->
+          recent(lastAutoRestartAt, at) ? ContainerStatus.RESTARTING : running(now.health());
       // No health checks run while paused: a failed one stays a failure.
       case "paused" ->
           "unhealthy".equals(now.health()) ? ContainerStatus.UNHEALTHY : ContainerStatus.PAUSED;
@@ -31,6 +28,10 @@ public final class ContainerRules {
       case "dead" -> ContainerStatus.STOPPED;
       default -> ContainerStatus.UNKNOWN;
     };
+  }
+
+  private static boolean recent(Instant restartAt, Instant at) {
+    return restartAt != null && Duration.between(restartAt, at).compareTo(RECENT_RESTART) <= 0;
   }
 
   private static ContainerStatus running(String health) {

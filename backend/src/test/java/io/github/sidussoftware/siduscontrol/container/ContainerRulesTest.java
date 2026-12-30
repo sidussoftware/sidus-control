@@ -52,11 +52,17 @@ class ContainerRulesTest {
     "dead,,0,no,,STOPPED",
     "removing,,0,always,,UNKNOWN",
     "something-new,,0,always,,UNKNOWN",
-    // restarting by itself wins over everything else
+    // a recent restart by itself wins over everything a running container says
     "running,unhealthy,0,always,1,RESTARTING",
     "running,starting,0,always,1,RESTARTING",
-    "paused,,0,always,1,RESTARTING",
-    "exited,,1,on-failure,1,RESTARTING",
+    "restarting,,1,always,1,RESTARTING",
+    // a container that is not running is judged as if it had never restarted
+    "exited,,0,on-failure,3,FINISHED",
+    "exited,,0,always,3,STOPPED",
+    "exited,,1,on-failure,3,STOPPED",
+    "dead,,0,no,3,STOPPED",
+    "paused,,0,always,3,PAUSED",
+    "paused,unhealthy,0,always,3,UNHEALTHY",
     // unhealthy wins over paused and starting; a stopped container's last health does not count
     "paused,unhealthy,0,always,,UNHEALTHY",
     "paused,starting,0,always,,PAUSED",

@@ -8,6 +8,7 @@ import io.github.sidussoftware.siduscontrol.status.ContainerReport;
 import io.github.sidussoftware.siduscontrol.status.DockerMode;
 import io.github.sidussoftware.siduscontrol.status.Role;
 import io.github.sidussoftware.siduscontrol.status.StatusReport;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -47,8 +48,12 @@ class SampleCalculatorTest {
   }
 
   private static ContainerReport container(String id, Long cpuNanos) {
+    return container(id, cpuNanos, Instant.parse("2026-01-01T10:00:00Z"));
+  }
+
+  private static ContainerReport container(String id, Long cpuNanos, Instant startedAt) {
     return new ContainerReport(
-        id, "app", null, null, "nginx", "running", null, 0, "no", 0, null, cpuNanos, null);
+        id, "app", null, null, "nginx", "running", null, 0, "no", 0, startedAt, cpuNanos, null);
   }
 
   @Test
@@ -160,6 +165,18 @@ class SampleCalculatorTest {
     var before = report("boot", 1000, 0, 0, 0, 0, container("a", 5L));
     var after = report("boot", 1060, 0, 0, 0, 0, container("a", 5 + grown));
     assertThat(SampleCalculator.containerCpu(before, after, "a")).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "2026-01-01T10:00:00Z,2026-01-01T10:00:30Z",
+    ",2026-01-01T10:00:30Z",
+    "2026-01-01T10:00:00Z,",
+  })
+  void hasNoContainerCpuAcrossARestart(Instant oldStart, Instant newStart) {
+    var before = report("boot", 1000, 0, 0, 0, 0, container("a", 100L, oldStart));
+    var after = report("boot", 1060, 0, 0, 0, 0, container("a", 200L, newStart));
+    assertThat(SampleCalculator.containerCpu(before, after, "a")).isNull();
   }
 
   @ParameterizedTest

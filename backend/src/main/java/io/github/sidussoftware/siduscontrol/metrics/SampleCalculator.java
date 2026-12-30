@@ -60,13 +60,20 @@ public final class SampleCalculator {
     if (seconds == null) {
       return null;
     }
-    Long before = cpuNanos(previous, containerId);
-    Long after = cpuNanos(current, containerId);
-    if (before == null || after == null || after < before) {
+    ContainerReport before = container(previous, containerId);
+    ContainerReport after = container(current, containerId);
+    // A new start means a new counter, even if it has already passed the old one.
+    if (before == null
+        || after == null
+        || !Objects.equals(before.startedAt(), after.startedAt())
+        || before.cpuNanos() == null
+        || after.cpuNanos() == null
+        || after.cpuNanos() < before.cpuNanos()) {
       return null;
     }
     // The counters of the containers and of the server are read a moment apart.
-    return Math.min(100, 100.0 * (after - before) / (seconds * 1e9 * current.cores()));
+    return Math.min(
+        100, 100.0 * (after.cpuNanos() - before.cpuNanos()) / (seconds * 1e9 * current.cores()));
   }
 
   private static Double interval(StatusReport previous, StatusReport current) {
@@ -83,11 +90,10 @@ public final class SampleCalculator {
     return after >= before && Double.isFinite(rate) ? rate : null;
   }
 
-  private static Long cpuNanos(StatusReport report, String containerId) {
+  private static ContainerReport container(StatusReport report, String containerId) {
     return report.containers().stream()
         .filter(container -> container.id().equals(containerId))
         .findFirst()
-        .map(ContainerReport::cpuNanos)
         .orElse(null);
   }
 }
