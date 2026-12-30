@@ -64,7 +64,8 @@ set_up_rootless() {
   # A clean environment: the one of who runs this script can point to folders that the new user cannot use
   rootless=(runuser -u "$user" -- env -i "PATH=$PATH" "USER=$user" "HOME=/home/$user" "XDG_RUNTIME_DIR=/run/user/$uid"
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "DOCKER_HOST=unix:///run/user/$uid/docker.sock")
-  "${rootless[@]}" dockerd-rootless-setuptool.sh install
+  id "$user"; id runner; ls -ld /run/user /run/user/*; loginctl list-users; "${rootless[@]}" systemctl --user show-environment # debug
+  "${rootless[@]}" dockerd-rootless-setuptool.sh install || { journalctl "_UID=$uid" -n 60 --no-pager -o short; ls -ld /run/user /run/user/*; exit 1; } # debug
   d() { "${rootless[@]}" docker "$@"; }
   docker_fields="docker=rootless docker-user=$user"
 }
