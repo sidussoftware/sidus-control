@@ -10,6 +10,7 @@ import java.util.UUID;
 /**
  * A server as the pages show it. Unless the status is OK, the values are those of lastContactAt.
  *
+ * @param confirmed whether a host key has been confirmed: without one the server is never read
  * @param lastError why the server could not be read, or null
  * @param dockerError why the containers could not be read, or null
  * @param current null if there is no reading in the last 30 days
@@ -20,6 +21,7 @@ record ServerView(
     String name,
     String address,
     int sshPort,
+    boolean confirmed,
     ServerStatus status,
     Instant statusSince,
     Instant lastContactAt,

@@ -198,6 +198,7 @@ class Server {
         name,
         address,
         sshPort,
+        hostKey != null,
         status,
         statusSince,
         lastContactAt,

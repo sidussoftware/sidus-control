@@ -238,8 +238,8 @@ class CollectorIT extends IntegrationTest {
     assertThat(servers.get(1)).isEqualTo(web.view());
     var expected =
         """
-        {"id": "%s", "name": "web", "address": "web.example.com", "sshPort": 22, "status": "OK",
-         "statusSince": "%s", "lastContactAt": "%s", "lastError": null, "dockerError": null,
+        {"id": "%s", "name": "web", "address": "web.example.com", "sshPort": 22, "confirmed": true,
+         "status": "OK", "statusSince": "%s", "lastContactAt": "%s", "lastError": null, "dockerError": null,
          "scriptOutdated": false, "role": "APPS", "docker": "ROOT", "dockerUser": null,
          "appsDir": "/srv/apps", "hostname": "host-1", "cores": 2, "uptimeSeconds": %d,
          "current": {"cpuPercent": 25.0, "memoryUsed": 3000, "memoryTotal": 4000, "diskUsed": 3000,

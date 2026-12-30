@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -91,6 +92,12 @@ class ServerIT extends IntegrationTest {
     return send(post(SERVERS + "/" + id + "/confirm"), "{\"fingerprint\":\"" + fingerprint + "\"}");
   }
 
+  private void expectConfirmed(String id, boolean confirmed) throws Exception {
+    mvc.perform(get(SERVERS + "/{id}", id).with(owner()))
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.confirmed").value(confirmed));
+  }
+
   private static String read(ResultActions result, String path) throws Exception {
     return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
   }
@@ -137,10 +144,12 @@ class ServerIT extends IntegrationTest {
 
     probe(id).andExpect(status().isOk()).andExpect(jsonPath("$.fingerprint").value(printed));
     assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("host_key", null);
+    expectConfirmed(id, false);
 
     confirm(id, printed).andExpect(status().isNoContent());
     assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("apps_dir", "/srv/apps");
     assertThat((String) row(id).get("host_key")).startsWith("AAAAC3NzaC1lZDI1NTE5");
+    expectConfirmed(id, true); // still PENDING: this is what tells that a reading is on its way
     assertThat(activities()).containsExactly("SERVER_ADDED apps-01", "HOST_KEY_CONFIRMED apps-01");
 
     aChangedKeyIsConfirmedAgain(id, printed);
