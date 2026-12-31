@@ -156,6 +156,14 @@ main {
   padding: 36px 24px 48px;
 }
 
+.footer {
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
 .page {
   display: flex;
   flex-direction: column;

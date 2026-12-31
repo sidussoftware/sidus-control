@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, fieldErrorsOf, type FieldErrors } from '../../api/client'
 import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
@@ -16,23 +16,32 @@ export function LoginPage() {
   const { t } = useTranslation()
   usePageTitle(t('login.title'))
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [params] = useSearchParams()
   const setup = useSetupStatus()
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [step, setStep] = useState<1 | 2>(1)
-  const [login, setLogin] = useState({ username: '', password: '' })
+  const [login, setLogin] = useState<{ username: string; password: string }>()
+  // In the history, so that the browser's back button goes back to the first step.
+  const step = login && state?.step === 2 ? 2 : 1
+  const lost = !login && state !== null
+  useEffect(() => {
+    // After a reload nothing is left of what was typed: it starts again, in the history too.
+    if (lost) void navigate({ search: params.toString() }, { replace: true })
+  }, [lost, navigate, params])
   const firstField = useFocusOnChange<HTMLInputElement>(step)
   const form = useFocusFirstError(errors, step)
   const start = useMutation({
-    mutationFn: (body: typeof login) =>
+    mutationFn: (body: { username: string; password: string }) =>
       api('/auth/login/start', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => setStep(2),
+    onSuccess: (_, body) => {
+      setLogin(body)
+      void navigate({ search: params.toString() }, { state: { step: 2 } })
+    },
     onError: (error) => setErrors(fieldErrorsOf(error)),
   })
   const finish = useMutation({
     mutationFn: (code: string) =>
       api('/auth/login', { method: 'POST', body: JSON.stringify({ ...login, code }) }),
-    onSuccess: () => navigate(internalPath(params.get('next')), { replace: true }),
     onError: (error) => {
       // The first step has already found the username and the password right.
       const wrongCode = error instanceof ApiError && error.code === 'INVALID_CREDENTIALS'
@@ -41,10 +50,19 @@ export function LoginPage() {
   })
   const call = step === 1 ? start : finish
 
+  const loggedIn = finish.isSuccess
+  useEffect(() => {
+    if (!loggedIn) return
+    // Back to the first step, and the new page takes its place: the back button must not show the login again.
+    if (step === 2) void navigate(-1)
+    else void navigate(internalPath(params.get('next')), { replace: true })
+  }, [loggedIn, step, navigate, params])
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (call.isPending) return
-    call.reset()
+    start.reset()
+    finish.reset()
     const typed = new FormData(event.currentTarget)
     if (step === 2) {
       const code = readCode(String(typed.get('code')))
@@ -59,18 +77,11 @@ export function LoginPage() {
     if (!password) found.password = 'errors.fields.required'
     setErrors(found)
     if (!username || !password) return
-    setLogin({ username, password })
     start.mutate({ username, password })
   }
 
-  function goBack() {
-    finish.reset()
-    setErrors({})
-    setStep(1)
-  }
-
   // Not isPending: that is true again when a failed call is repeated, and the form would go away.
-  if (!setup.isFetched) return null
+  if (!setup.isFetched || loggedIn) return null
   if (setup.data?.required) return <Navigate to="/setup" replace />
   return (
     <div className="page page-login">
@@ -82,7 +93,7 @@ export function LoginPage() {
               ref={firstField}
               name="username"
               label={t('account.username')}
-              defaultValue={login.username}
+              defaultValue={login?.username}
               autoComplete="username"
               error={errors.username}
             />
@@ -90,7 +101,7 @@ export function LoginPage() {
               name="password"
               label={t('account.password')}
               type="password"
-              defaultValue={login.password}
+              defaultValue={login?.password}
               autoComplete="current-password"
               error={errors.password}
             />
@@ -111,7 +122,7 @@ export function LoginPage() {
           <Button type="submit" primary>
             {t(step === 1 ? 'account.continue' : 'login.submit')}
           </Button>
-          {step === 2 && <Button onClick={goBack}>{t('account.back')}</Button>}
+          {step === 2 && <Button onClick={() => navigate(-1)}>{t('account.back')}</Button>}
         </div>
       </form>
     </div>

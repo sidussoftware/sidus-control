@@ -10,6 +10,7 @@ it("follows the account's language, and stores another choice", async () => {
   const { container } = await renderApp('/', 'en')
 
   await screen.findByRole('heading', { name: 'Panoramica' })
+  expect(screen.getByRole('contentinfo').textContent).toBe(`Sidus Control ${__VERSION__}`)
   expect(document.documentElement.lang).toBe('it')
   await expectAccessible(container)
 
@@ -36,6 +37,7 @@ it('before the login, changes the language without asking the server', async () 
   await renderApp('/login', 'it')
   await screen.findByRole('heading', { name: 'Accedi' })
   expect(screen.queryByRole('button', { name: 'Esci' })).toBeNull()
+  expect(screen.queryByRole('contentinfo')).toBeNull()
 
   await userEvent.selectOptions(screen.getByLabelText('Lingua'), 'English')
 
