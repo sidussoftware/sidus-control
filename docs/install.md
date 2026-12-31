@@ -35,7 +35,7 @@ Take the number of the latest version from the [releases](https://github.com/sid
 without the `v`:
 
 ```bash
-VERSION=0.1.3
+VERSION=0.1.4
 mkdir -p ~/sidus-control && cd ~/sidus-control &&
   curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/compose.yaml" &&
   curl -fL -o .env "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/env.example"

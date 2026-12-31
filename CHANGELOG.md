@@ -6,6 +6,10 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-31
+
+`compose.yaml` has not changed, and there is nothing to do on the servers.
+
 ### Added
 
 - The version in use is written at the bottom of the pages, after the login.
