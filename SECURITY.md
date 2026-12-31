@@ -10,6 +10,11 @@ secrets of your installation with invented ones.
 
 We answer there, and publish an advisory together with the version that solves the problem.
 
+## How it works
+
+[Security](docs/security.md) explains how the panel is protected, what somebody who gets into it can do, and what it does
+not protect from.
+
 ## Supported versions
 
 Only the latest release gets security fixes. The latest one is on the [releases
