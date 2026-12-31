@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>io.github.sidussoftware</groupId>
 	<artifactId>sidus-control</artifactId>
-	<version>0.1.2</version>
+	<version>0.1.3</version>
 	<name>sidus-control</name>
 	<description>Self-hosted panel for the state of Linux servers and their containers</description>
 	<licenses>
