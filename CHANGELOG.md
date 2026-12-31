@@ -6,6 +6,16 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+### Added
+
+- The version in use is written at the bottom of the pages, after the login.
+- An icon for the tab of the browser and the home screen of a phone.
+
+### Fixed
+
+- While the panel asks for the 6-digit code, the back button of the browser returns to the username and password,
+  instead of leaving the page.
+
 ## [0.1.3] - 2026-12-31
 
 `compose.yaml` has not changed, and there is nothing to do on the servers.

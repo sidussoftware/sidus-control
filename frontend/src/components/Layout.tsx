@@ -72,6 +72,8 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
         {children}
         <div id={ANNOUNCEMENT_ID} className="visually-hidden" aria-live="assertive" />
       </main>
+      {/* Not before the login: strangers need not read it at a glance. */}
+      {loggedIn && <footer className="footer">Sidus Control {__VERSION__}</footer>}
     </>
   )
 }

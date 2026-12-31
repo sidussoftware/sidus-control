@@ -47,6 +47,7 @@ it('asks for the code after the password, and goes back to the requested page', 
 
   await screen.findByRole('heading', { name: 'Overview' })
   expect(window.location.search).toBe('?range=7d')
+  expect(window.history.state.idx).toBe(0) // in place of the login, which is not behind it
   expect(document.activeElement).toBe(screen.getByRole('main')) // the button is gone
   expect(requests.find((r) => r.path === '/auth/login')!.body).toEqual({
     username: 'ana',
@@ -103,10 +104,34 @@ it('asks only for the code again when it is wrong, and can go back', async () =>
 
   await userEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-  const username = screen.getByLabelText('Username')
+  const username = await screen.findByLabelText('Username')
   expect(document.activeElement).toBe(username)
   expect((username as HTMLInputElement).value).toBe('ana')
   expect(container.querySelector('.field-error')).toBeNull()
+})
+
+it("goes back to the first step with the browser's button", async () => {
+  mockApi(ready)
+  await renderApp('/login?next=%2Factivity')
+  await enterPassword()
+  await screen.findByLabelText('6-digit code')
+
+  act(() => window.history.back())
+
+  const username = await screen.findByLabelText('Username')
+  expect((username as HTMLInputElement).value).toBe('ana')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByLabelText('6-digit code')
+})
+
+it('starts from the first step after a reload', async () => {
+  mockApi(ready)
+  await renderApp('/login?next=%2Factivity', 'en', { step: 2 })
+
+  await screen.findByLabelText('Username')
+  expect(screen.queryByLabelText('6-digit code')).toBeNull()
+  expect(window.history.state.usr).toBeNull()
+  expect(window.location.search).toBe('?next=%2Factivity')
 })
 
 it('sends nothing until every field is filled in, and goes to the first wrong one', async () => {
