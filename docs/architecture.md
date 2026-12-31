@@ -280,4 +280,4 @@ and arm64 and prepares a draft release. A person looks at it and publishes it. N
 - **A new setting:** `config/AppProperties` and `backend/.env.example`; if whoever installs the panel needs it, also
   `install/compose.yaml` and `install/.env.example`.
 
-How to start the project on your computer is in the [README](../README.md#development).
+How to start the project on your computer, and the rules for a change, are in [Contributing](../CONTRIBUTING.md).

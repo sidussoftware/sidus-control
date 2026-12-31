@@ -34,36 +34,7 @@ Copyright © 2026 Sidus Software. [GNU Affero General Public License, version 3 
 
 ## Development
 
-Tech stack:
+Java 25 with Spring Boot, PostgreSQL 17, React with TypeScript, and Bash for the servers.
 
-- Backend: Java 25, Spring Boot, PostgreSQL 17, Flyway
-- Frontend: React, TypeScript, Vite
-
-### Getting started
-
-You need Docker, Java 25 and the Node version in `.nvmrc`.
-
-```bash
-cp backend/.env.example backend/.env
-
-# Terminal 1: backend (starts the database container too)
-cd backend && ./mvnw spring-boot:run
-
-# Terminal 2: frontend, on http://localhost:5173
-cd frontend && npm ci && npm run dev
-```
-
-### Commands
-
-| Where       | Command                                                       | What it does                  |
-| ----------- | ------------------------------------------------------------- | ----------------------------- |
-| `backend/`  | `./mvnw verify`                                               | Format check and tests        |
-| `backend/`  | `./mvnw spotless:apply`                                       | Format Java                   |
-| `backend/`  | `docker compose down -v`                                      | Reset the development database |
-| `frontend/` | `npm run lint && npm run typecheck && npm test && npm run build` | All checks                    |
-| root        | `docker build -f backend/Dockerfile .`                        | Build the image               |
-| root        | `server/test/run.sh ubuntu:24.04`                             | Test the server installer     |
-| root        | `install/test.sh`                                             | Test the installation of the panel; the file says how to build its image first |
-| root        | `e2e/run.sh`                                                  | Test everything together in a browser; the same image is needed first |
-
-API docs (profile `dev` only): <http://localhost:8080/swagger-ui.html>
+[Contributing](CONTRIBUTING.md) explains how to start the project on your computer, add a server to try it with, run the
+checks and send a change. [Architecture](docs/architecture.md) explains how the code is divided.
