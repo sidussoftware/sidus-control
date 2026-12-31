@@ -48,7 +48,7 @@ commands from here, on GitHub, and never from a page of the panel: this way, som
 make you run something else as administrator.
 
 ```bash
-VERSION=0.1.2
+VERSION=0.1.3
 curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/sidus-setup.sh"
 curl -fLO "https://github.com/sidussoftware/sidus-control/releases/download/v$VERSION/sidus-setup.sh.sha256"
 sha256sum -c sidus-setup.sh.sha256
