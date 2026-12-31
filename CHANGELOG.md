@@ -9,6 +9,7 @@ whoever installs the panel. It says when the installer must be run again on the 
 ### Added
 
 - The version in use is written at the bottom of the pages, after the login.
+- An icon for the tab of the browser and the home screen of a phone.
 
 ### Fixed
 
