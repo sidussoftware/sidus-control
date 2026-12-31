@@ -11,6 +11,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -67,6 +70,37 @@ class RealServerIT extends AccountTestBase {
         .startsWith("SESSION=")
         .contains("; Secure", "; HttpOnly", "; SameSite=Lax")
         .doesNotContain("Domain", "Max-Age");
+  }
+
+  // The build puts a hash into the names of these files: a new version has other names.
+  @Test
+  void theFilesOfThePagesAreCompressedAndKeptByTheBrowser() throws Exception {
+    Path assets = Files.createDirectories(Path.of("target/test-classes/static/assets"));
+    Files.writeString(assets.resolve("test.js"), "// a script\n".repeat(1000));
+
+    var script = getCompressed("/assets/test.js");
+    assertThat(script.statusCode()).isEqualTo(200);
+    assertThat(script.headers().firstValue("Content-Encoding")).hasValue("gzip");
+    assertThat(script.headers().firstValue("Cache-Control"))
+        .hasValue("max-age=31536000, public, immutable");
+
+    for (String path : List.of("/assets/missing.js", "/actuator/health", "/api/v1/servers")) {
+      var response = getCompressed(path);
+      assertThat(response.headers().firstValue("Content-Encoding")).as(path).isEmpty();
+      assertThat(response.headers().firstValue("Cache-Control").orElse(""))
+          .as(path)
+          .contains("no-store");
+    }
+  }
+
+  private HttpResponse<Void> getCompressed(String path) throws IOException, InterruptedException {
+    var request =
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+            .header("Accept-Encoding", "gzip")
+            .build();
+    try (var client = HttpClient.newHttpClient()) {
+      return client.send(request, HttpResponse.BodyHandlers.discarding());
+    }
   }
 
   // The test itself is the proxy, on 127.0.0.1.

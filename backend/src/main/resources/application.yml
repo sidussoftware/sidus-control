@@ -9,6 +9,8 @@ spring:
     url: ${DATABASE_URL:}
     username: ${DATABASE_USER:}
     password: ${DATABASE_PASSWORD:}
+    hikari:
+      connection-init-sql: SET jit = off # compiling the query of the charts takes much longer than running it
   docker:
     compose:
       lifecycle-management: start-only # keep the dev database running between restarts
@@ -53,6 +55,9 @@ spring:
 
 server:
   forward-headers-strategy: native # behind an HTTPS proxy
+  compression:
+    enabled: true
+    mime-types: text/javascript, text/css # not the API: the size of a compressed answer can reveal a secret in it
   servlet:
     session:
       cookie:

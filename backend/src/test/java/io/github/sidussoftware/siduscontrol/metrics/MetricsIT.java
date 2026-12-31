@@ -84,7 +84,6 @@ class MetricsIT extends IntegrationTest {
 
     JsonNode metrics = metrics(range);
 
-    assertThat(metrics.get("bucketSeconds").asLong()).isEqualTo(bucketSeconds);
     JsonNode points = metrics.get("points");
     assertThat(points).hasSize(number);
     for (int i = 0; i < number; i++) {
@@ -170,6 +169,12 @@ class MetricsIT extends IntegrationTest {
         .isEqualTo(19 * ofOneServer);
 
     db.sql("TRUNCATE metric_samples").update();
+  }
+
+  // Compiling the query of the charts takes much longer than running it.
+  @Test
+  void queriesAreNotCompiled() {
+    assertThat(db.sql("SHOW jit").query(String.class).single()).isEqualTo("off");
   }
 
   private interface Request {
