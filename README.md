@@ -14,6 +14,8 @@ Every 60 seconds the panel connects to each server over SSH and asks for its sta
 key can do there: no shell, no administrator rights. You put the small script that answers on each server
 yourself, and the panel cannot change it. One account protects the panel, with a password and a 6-digit code.
 
+[From a new server to its data on the page](docs/data-flow.md) shows every step, with diagrams.
+
 ## Install
 
 You need a Linux machine with Docker, about 1 GB of free memory, and an HTTPS proxy in front (the guide shows how).
