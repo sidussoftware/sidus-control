@@ -15,7 +15,8 @@ key can do there: no shell, no administrator rights. You put the small script th
 yourself, and the panel cannot change it. One account protects the panel, with a password and a 6-digit code.
 
 More, with diagrams: [from a new server to its data on the page](docs/data-flow.md) · [how the installer
-works](docs/installer.md), the script that you run on each server.
+works](docs/installer.md), the script that you run on each server · [security](docs/security.md): what happens if somebody
+gets into the panel.
 
 ## Install
 
