@@ -83,23 +83,26 @@ After that, each login goes this way:
 
 ```mermaid
 flowchart TD
-    start(["Username, password, code"]) --> all{"Logins blocked<br/>for everybody?"}
-    all -- yes --> wait["Refused: try again later"]
-    all -- no --> address{"5 failures from this<br/>address in 15 minutes?"}
-    address -- yes --> wait
-    address -- no --> check["Checks all three, always"]
-    check --> right{"All right, and the<br/>code never used?"}
+    start(["Username and password"]) --> first{"Both right?"}
+    first -- no --> refused["Refused, without saying<br/>which one is wrong"]
+    first -- yes --> code(["Asks for the 6-digit code"])
+    code --> right{"All three right, and<br/>the code never used?"}
     right -- yes --> in(["In, with a new session"])
-    right -- no --> same["Refused, without saying<br/>which one was wrong"]
-    same --> fifth{"5th wrong code in a row<br/>with the right password?"}
+    right -- no --> wrong["Refused: asks for<br/>the code again"]
+    wrong --> fifth{"5th wrong code in a row<br/>with the right password?"}
     fifth -- yes --> block["All logins blocked<br/>for 15 minutes"]
 ```
+
+Before each of the two steps, the panel refuses whoever is blocked: everybody after 5 wrong codes, or only one address
+after 5 failures in 15 minutes.
 
 - **The password** has at least 12 characters. Only its bcrypt hash is stored, never the password.
 - **The code** is the usual one of authenticator apps (TOTP). It is valid for its 30 seconds and the 30 before and
   after, and only once: somebody who sees you type it cannot use it again.
-- **The answer is the same** whichever of the three is wrong, and all three are always checked, so that the time it
-  takes gives nothing away.
+- **The first step opens nothing.** The session starts only at the second one, which checks all three again.
+- **Whoever tries passwords learns when one is right,** because the panel then asks for the code. It is the price of
+  saying clearly what is wrong. Between a wrong username and a wrong password it makes no difference, not even in the
+  time it takes. A right password without a code after it leaves no line in *Activity*.
 - **Two different blocks.** The one by address stops whoever guesses from one place. The one for everybody starts only
   when somebody has the right password, and stops them from trying all the codes from many places. For IPv6 an address
   means its whole `/64` network, because one person has that many.

@@ -1,5 +1,6 @@
 {
   "layout": {
+    "language": "Lingua",
     "logOut": "Esci",
     "unavailable": "Pannello non disponibile",
     "reload": "Ricarica la pagina"
@@ -38,18 +39,19 @@
   "account": {
     "username": "Nome utente",
     "password": "Password",
-    "code": "Codice a 6 cifre"
+    "code": "Codice a 6 cifre",
+    "wrongCode": "Il codice non è giusto. Aspetta il prossimo e riprova; se non va ancora, controlla che l'ora del telefono sia esatta.",
+    "continue": "Continua",
+    "back": "Indietro"
   },
   "login": {
     "title": "Accedi",
-    "codeHint": "Lo trovi nella tua app di autenticazione.",
+    "codeHint": "La password è giusta. Ora il codice: lo trovi nella tua app di autenticazione.",
     "submit": "Accedi"
   },
   "setup": {
     "title": "Primo accesso",
     "step": "Passo {{step}} di 3",
-    "continue": "Continua",
-    "back": "Indietro",
     "codeTitle": "Inserisci il codice di configurazione",
     "setupCode": "Codice di configurazione",
     "setupCodeHint": "È nel log del pannello, nella riga con scritto “setup code”.",
@@ -61,7 +63,6 @@
     "qr": "Codice QR per l'app di autenticazione",
     "secret": "Non riesci a inquadrarlo? Scrivi questa chiave nell'app:",
     "codeHint": "Quello che l'app mostra per Sidus Control.",
-    "wrongCode": "Il codice non è giusto. Aspetta il prossimo e riprova; se non va ancora, controlla che l'ora del telefono sia esatta.",
     "submit": "Crea l'account"
   },
   "refresh": {
@@ -272,7 +273,7 @@
     "FORBIDDEN": "Il pannello ha rifiutato la richiesta. Ricarica la pagina e riprova.",
     "NOT_FOUND": "Non trovato. Forse nel frattempo è stato tolto.",
     "INTERNAL_SERVER_ERROR": "Il pannello ha avuto un problema. Riprova; se succede ancora, guarda il suo log.",
-    "INVALID_CREDENTIALS": "Nome utente, password o codice sbagliati. Ogni codice vale una volta sola: se l'hai già usato, aspetta il prossimo.",
+    "INVALID_CREDENTIALS": "Nome utente o password sbagliati.",
     "TOO_MANY_ATTEMPTS_one": "Troppi tentativi sbagliati. Riprova tra un minuto.",
     "TOO_MANY_ATTEMPTS_other": "Troppi tentativi sbagliati. Riprova tra {{count}} minuti.",
     "INVALID_SETUP_CODE": "Il codice di configurazione non è giusto. Usa l'ultimo scritto nel log: cambia a ogni avvio del pannello.",

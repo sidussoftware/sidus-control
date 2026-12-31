@@ -85,23 +85,23 @@ class AccountService {
     activities.record(ActivityType.ACCOUNT_CREATED, null, ip);
   }
 
-  void logIn(LoginRequest request, String ip) {
-    // Without an account there is nothing to protect, and GET /setup says so to anyone.
-    Account account = find().orElseThrow(AccountService::invalidCredentials);
-    Instant now = clock.instant();
-    if (account.getBlockedUntil() != null && account.getBlockedUntil().isAfter(now)) {
-      throw LoginThrottle.tooManyAttempts(now, account.getBlockedUntil());
+  /** The first step of a login: whoever passes it still has nothing without the code. */
+  void checkPassword(String username, String password, String ip) {
+    Account account = countAttempt(ip, clock.instant());
+    if (!isRight(account, username, password)) {
+      activities.record(ActivityType.LOGIN_FAILED, null, ip);
+      throw invalidCredentials();
     }
-    throttle.count(ip);
-    // All three are always checked, so that the time taken does not tell which one is wrong.
-    boolean rightUsername =
-        MessageDigest.isEqual(
-            request.username().getBytes(UTF_8), account.getUsername().getBytes(UTF_8));
-    boolean rightPassword = passwords.matches(request.password(), account.getPasswordHash());
+    throttle.forgive(ip);
+  }
+
+  void logIn(LoginRequest request, String ip) {
+    Instant now = clock.instant();
+    Account account = countAttempt(ip, now);
+    // The code is checked in any case, so that the time taken does not tell what is wrong.
+    boolean rightLogin = isRight(account, request.username(), request.password());
     OptionalLong step =
         Totp.matchingStep(cipher.decrypt(account.getEncryptedTotpSecret()), request.code(), now);
-
-    boolean rightLogin = rightUsername && rightPassword;
     if (rightLogin
         && step.isPresent()
         && accounts.useCode(account.getId(), step.getAsLong(), now) == 1) {
@@ -118,6 +118,24 @@ class AccountService {
       activities.record(ActivityType.LOGIN_BLOCKED, null, ip);
     }
     throw invalidCredentials();
+  }
+
+  /** The account to log in to, unless logins are blocked for everybody or for this address. */
+  private Account countAttempt(String ip, Instant now) {
+    // Without an account there is nothing to protect, and GET /setup says so to anyone.
+    Account account = find().orElseThrow(AccountService::invalidCredentials);
+    if (account.getBlockedUntil() != null && account.getBlockedUntil().isAfter(now)) {
+      throw LoginThrottle.tooManyAttempts(now, account.getBlockedUntil());
+    }
+    throttle.count(ip);
+    return account;
+  }
+
+  /** Both are always checked, so that the time taken does not tell which one is wrong. */
+  private boolean isRight(Account account, String username, String password) {
+    boolean rightUsername =
+        MessageDigest.isEqual(username.getBytes(UTF_8), account.getUsername().getBytes(UTF_8));
+    return passwords.matches(password, account.getPasswordHash()) && rightUsername;
   }
 
   void changeLanguage(String language) {

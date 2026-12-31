@@ -173,6 +173,45 @@ class AuthIT extends AccountTestBase {
   }
 
   @Test
+  void theFirstStepOfTheLoginChecksUsernameAndPasswordOnly(CapturedOutput output) throws Exception {
+    createAccount(output);
+
+    startLogin("ana", PASSWORD, newAddress())
+        .andExpect(status().isNoContent())
+        .andExpect(cookie().doesNotExist("SESSION"));
+    assertThat(activityTypes()).containsExactly("ACCOUNT_CREATED");
+
+    var user = startLogin("eve", PASSWORD, newAddress());
+    var password = startLogin("ana", "wrong password", newAddress());
+    expectError(user, 401, "INVALID_CREDENTIALS");
+    expectError(password, 401, "INVALID_CREDENTIALS");
+    assertThat(user.andReturn().getResponse().getContentAsString())
+        .isEqualTo(password.andReturn().getResponse().getContentAsString());
+    assertThat(activityTypes()).containsExactly("ACCOUNT_CREATED", "LOGIN_FAILED", "LOGIN_FAILED");
+  }
+
+  @Test
+  void theFirstStepOfTheLoginHasTheSameLimits(CapturedOutput output) throws Exception {
+    createAccount(output);
+    String address = newAddress();
+    for (int i = 0; i < 6; i++) { // the right ones do not count
+      startLogin("ana", PASSWORD, address).andExpect(status().isNoContent());
+    }
+    for (int i = 0; i < 5; i++) {
+      expectError(startLogin("ana", "wrong password", address), 401, "INVALID_CREDENTIALS");
+    }
+    expectError(startLogin("ana", PASSWORD, address), 429, "TOO_MANY_ATTEMPTS");
+    expectError(login("ana", PASSWORD, freshCode(), address), 429, "TOO_MANY_ATTEMPTS");
+
+    // A right first step in between does not make the wrong codes start again.
+    for (int i = 0; i < 5; i++) {
+      startLogin("ana", PASSWORD, newAddress()).andExpect(status().isNoContent());
+      login("ana", PASSWORD, wrongCode(), newAddress()).andExpect(status().isUnauthorized());
+    }
+    expectError(startLogin("ana", PASSWORD, newAddress()), 429, "TOO_MANY_ATTEMPTS");
+  }
+
+  @Test
   void aCodeWorksOnce(CapturedOutput output) throws Exception {
     createAccount(output);
     String before = freshCode();
@@ -309,6 +348,7 @@ class AuthIT extends AccountTestBase {
     login("ana", "typed-password".repeat(6), "918273", newAddress())
         .andExpect(status().isBadRequest());
     login("ana", "typed-password\"", "918273", newAddress()).andExpect(status().isBadRequest());
+    startLogin(PASSWORD, "typed-password", newAddress()).andExpect(status().isUnauthorized());
 
     var written = new ArrayList<>(List.of(output.toString().substring(start)));
     db.sql("SELECT activities::text FROM activities")

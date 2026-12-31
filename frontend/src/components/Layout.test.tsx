@@ -13,9 +13,12 @@ it("follows the account's language, and stores another choice", async () => {
   expect(document.documentElement.lang).toBe('it')
   await expectAccessible(container)
 
-  await userEvent.click(screen.getByRole('button', { name: 'English' }))
+  const language = screen.getByRole('combobox', { name: 'Lingua' })
+  expect((language as HTMLSelectElement).selectedOptions[0].text).toBe('Italiano')
+  await userEvent.selectOptions(language, 'English')
 
   await screen.findByRole('heading', { name: 'Overview' })
+  expect(screen.getByRole('combobox', { name: 'Language' })).toBe(language)
   expect(document.documentElement.lang).toBe('en')
   await waitFor(() => expect(requests.at(-1)!.body).toEqual({ language: 'en' }))
 })
@@ -34,7 +37,7 @@ it('before the login, changes the language without asking the server', async () 
   await screen.findByRole('heading', { name: 'Accedi' })
   expect(screen.queryByRole('button', { name: 'Esci' })).toBeNull()
 
-  await userEvent.click(screen.getByRole('button', { name: 'English' }))
+  await userEvent.selectOptions(screen.getByLabelText('Lingua'), 'English')
 
   await screen.findByRole('heading', { name: 'Log in' })
   expect(requests).toHaveLength(1)

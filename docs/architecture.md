@@ -126,6 +126,7 @@ It is under `/api/v1`, for the pages of the panel. It can change with any versio
 | `GET /auth/setup` | Is there no account yet? |
 | `POST /auth/setup/start` | With the setup code: a new secret for the authenticator app |
 | `POST /auth/setup` | Creates the account and logs in |
+| `POST /auth/login/start` | Are the username and the password right? Opens nothing |
 | `POST /auth/login`, `POST /auth/logout` | Login and logout |
 | `GET /auth/me`, `PUT /auth/me/language` | Who is logged in; changes the language |
 | `GET /servers`, `GET /servers/{id}` | Servers with their status and last values |

@@ -6,6 +6,13 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+### Changed
+
+- The login asks for the 6-digit code only after the right username and password, and says which of the two steps is
+  wrong. So whoever tries passwords now learns when one is right: see [The
+  login](https://github.com/sidussoftware/sidus-control/blob/main/docs/security.md#the-login).
+- The language is chosen from a menu at the top that shows the current one, instead of a button with the other one.
+
 ## [0.1.2] - 2026-12-31
 
 `compose.yaml` has not changed, and there is nothing to do on the servers.
