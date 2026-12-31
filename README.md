@@ -16,7 +16,7 @@ yourself, and the panel cannot change it. One account protects the panel, with a
 
 More, with diagrams: [from a new server to its data on the page](docs/data-flow.md) · [how the installer
 works](docs/installer.md), the script that you run on each server · [security](docs/security.md): what happens if somebody
-gets into the panel.
+gets into the panel · [architecture](docs/architecture.md): how the code is divided, and why.
 
 ## Install
 
