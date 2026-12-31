@@ -10,15 +10,16 @@ COPY frontend/ ./
 COPY backend/pom.xml /src/backend/
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
+# Maven is already in the image: ./mvnw would download it at each build, and Maven Central often refuses that (HTTP 429).
+FROM --platform=$BUILDPLATFORM maven:3-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY backend/.mvn .mvn
-COPY backend/mvnw backend/pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
+COPY backend/pom.xml ./
+RUN mvn -B -q dependency:go-offline
 COPY backend/src src
 COPY --from=frontend /src/frontend/dist src/main/resources/static
 # Tests and format check already ran in CI (./mvnw verify)
-RUN ./mvnw -B -q package -DskipTests
+RUN mvn -B -q package -DskipTests
 
 FROM eclipse-temurin:25-jre
 # curl: used by the compose healthcheck; openssh-client: to read the servers.
