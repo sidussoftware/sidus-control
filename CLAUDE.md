@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Sidus Control is a self-hosted panel showing the state of Linux servers and their containers.
-Design and plan: `docs/superpowers/`.
+Design: `docs/superpowers/`.
 
 ## Commands
 
