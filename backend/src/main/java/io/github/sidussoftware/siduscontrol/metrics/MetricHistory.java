@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /** The history of a server for a chart, without gaps: the last point is not complete yet. */
-record MetricHistory(long bucketSeconds, List<Point> points) {
+record MetricHistory(List<Point> points) {
 
   /**
    * CPU, memory and disk are percentages, the network is in bytes per second.

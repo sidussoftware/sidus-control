@@ -27,7 +27,7 @@ import org.hibernate.annotations.UuidGenerator;
 class Server {
 
   /** Servers with an older script are read, but the owner should run the installer again. */
-  private static final int CURRENT_SCRIPT_VERSION = 2;
+  static final int CURRENT_SCRIPT_VERSION = 2;
 
   @Id
   @GeneratedValue
