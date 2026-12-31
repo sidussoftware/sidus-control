@@ -1,7 +1,7 @@
 # Build context: the repository root  →  docker build -f backend/Dockerfile .
 # The React app is built first and served by Spring Boot as static files.
 # Its result and the jar are the same for amd64 and arm64: only the last stage is built for each of them.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

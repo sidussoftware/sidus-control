@@ -6,6 +6,10 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
+    # eslint-plugin-jsx-a11y, which checks the accessibility of the pages, does not support ESLint 10 yet
+    ignore:
+      - { dependency-name: eslint, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@eslint/js", update-types: ["version-update:semver-major"] }
   - package-ecosystem: npm
     directory: /e2e
     schedule: { interval: weekly }
