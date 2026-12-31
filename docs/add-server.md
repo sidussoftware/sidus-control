@@ -81,6 +81,8 @@ The first values arrive within a minute. Try a new SSH login to the server befor
 | `/usr/local/sbin/sidus-setup` | A copy of the installer, to remove everything later |
 | The apps folder, only with the role "Prepared to host apps" | Created if it is missing. Its content is never touched |
 
+What the script does, step by step and why, is in [How the installer works](installer.md).
+
 It never installs packages, opens ports in a firewall, or changes how other users log in. The panel gets no
 administrator rights and cannot update the script: only you can, by running the installer again.
 

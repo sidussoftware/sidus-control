@@ -195,7 +195,7 @@ What to do for each message is in [When something goes wrong](add-server.md#when
 |---|---|
 | The pages to add a server | `frontend/src/features/add-server/` |
 | Add, check, confirm | `ServerController`, `ServerService`, `ConfigLine` in the package `server` |
-| What is installed on the server | `server/sidus-setup.sh`: the installer, with `sidus-gate` and `sidus-containers` inside |
+| What is installed on the server | `server/sidus-setup.sh`, explained in [How the installer works](installer.md) |
 | The minute, and the connection | `collector/Collector`, `ssh/SshClient` |
 | The format of the answer, and its check | `server/status.schema.json`, `status/StatusParser` |
 | Computing and storing | `server/ServerReadings`, `metrics/SampleCalculator`, `container/ContainerRules` |
