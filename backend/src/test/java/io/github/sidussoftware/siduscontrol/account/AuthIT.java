@@ -346,7 +346,7 @@ class AuthIT extends AccountTestBase {
         .andExpect(
             jsonPath("$.content[*].type")
                 .value(contains("LOGIN_OK", "LOGIN_FAILED", "ACCOUNT_CREATED")))
-        .andExpect(jsonPath("$.content[1].ip").value("2001:db8:0:0:0:0:0:1"))
+        .andExpect(jsonPath("$.content[1].ip").value("2001:db8::1"))
         .andExpect(jsonPath("$.content[1].detail").isEmpty())
         .andExpect(jsonPath("$.content[1].at").isString())
         .andExpect(jsonPath("$.page.totalElements").value(3));

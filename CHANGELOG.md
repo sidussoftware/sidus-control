@@ -6,6 +6,18 @@ whoever installs the panel. It says when the installer must be run again on the 
 
 ## [Unreleased]
 
+`compose.yaml` has not changed, and there is nothing to do on the servers.
+
+### Changed
+
+- The pages open faster: the browser downloads a third of the data the first time, and keeps it until the next version.
+- The charts take less work from the database when there are many servers.
+
+### Fixed
+
+- The activity page shows IPv6 addresses in the usual short form, like `2001:db8::1`. The lines already there keep the
+  long one.
+
 ## [0.1.1] - 2026-12-30
 
 **Run the installer again on your servers** after the update, as in [Run the installer

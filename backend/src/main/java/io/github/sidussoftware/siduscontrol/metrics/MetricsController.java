@@ -53,6 +53,6 @@ class MetricsController {
     if (points.isEmpty()) {
       throw new ErrorResponseException(HttpStatus.NOT_FOUND);
     }
-    return new MetricHistory(bucketSeconds, points);
+    return new MetricHistory(points);
   }
 }

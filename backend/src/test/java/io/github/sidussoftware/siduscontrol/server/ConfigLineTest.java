@@ -8,6 +8,8 @@ import io.github.sidussoftware.siduscontrol.status.DockerMode;
 import io.github.sidussoftware.siduscontrol.status.Role;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
@@ -137,6 +139,13 @@ class ConfigLineTest {
       })
   void theFolderFollowsTheInstallerRules(String appsDir) {
     assertThat(invalidFieldsWithFolder(appsDir)).containsExactly("appsDir");
+  }
+
+  /** Otherwise "the script on this server is old" never appears, or never goes away. */
+  @Test
+  void thePanelKnowsTheVersionOfTheScript() throws IOException {
+    assertThat(Files.readString(Path.of("../server/sidus-setup.sh")))
+        .contains("\nSCRIPT_VERSION=" + Server.CURRENT_SCRIPT_VERSION + "\n");
   }
 
   /** The installer refuses more than 4000 characters; the addresses have at most 2000. */

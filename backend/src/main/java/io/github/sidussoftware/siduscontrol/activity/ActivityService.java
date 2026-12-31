@@ -1,6 +1,6 @@
 package io.github.sidussoftware.siduscontrol.activity;
 
-import java.net.InetAddress;
+import io.github.sidussoftware.siduscontrol.config.IpAddresses;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.data.domain.Page;
@@ -46,7 +46,7 @@ public class ActivityService {
   /** Behind a proxy the address comes from a header, which can contain anything. */
   private static String addressOrNull(String ip) {
     try {
-      return InetAddress.ofLiteral(ip).getHostAddress();
+      return IpAddresses.canonical(ip);
     } catch (IllegalArgumentException e) {
       return null;
     }
