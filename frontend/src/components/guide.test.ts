@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
-import pom from '../../../backend/pom.xml?raw'
 import { guideUrl } from './guide'
+
+// Not a plain import: when only pom.xml changes, Vitest's cache makes Vite refuse it. Files with a glob are not cached.
+const [pom] = Object.values(
+  import.meta.glob<string>('../../../backend/pom.xml', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+)
 
 it('links to the guide of the version in use', () => {
   const docs = (ref: string) =>
