@@ -27,7 +27,6 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
     if (isNewPage) window.scrollTo(0, 0)
   }, [pathname, isNewPage])
 
-  const other: Language = i18n.language === 'it' ? 'en' : 'it'
   const changeLanguage = useMutation({
     mutationFn: async (language: Language) => {
       await i18n.changeLanguage(language)
@@ -50,9 +49,20 @@ export function Layout({ loggedIn, children }: { loggedIn?: boolean; children: R
           {loggedIn ? <Link to="/">Sidus Control</Link> : <span>Sidus Control</span>}
           <div className="actions">
             {loggedIn && <NavLink to="/activity">{t('activity.title')}</NavLink>}
-            <Button lang={other} onClick={() => changeLanguage.mutate(other)}>
-              {other === 'it' ? 'Italiano' : 'English'}
-            </Button>
+            <label>
+              {t('layout.language')}
+              <select
+                value={i18n.language}
+                onChange={(event) => changeLanguage.mutate(event.target.value as Language)}
+              >
+                <option value="en" lang="en">
+                  English
+                </option>
+                <option value="it" lang="it">
+                  Italiano
+                </option>
+              </select>
+            </label>
             {loggedIn && <Button onClick={() => logOut.mutate()}>{t('layout.logOut')}</Button>}
           </div>
         </div>

@@ -233,8 +233,10 @@ Il server su cui gira il pannello si aggiunge allo stesso modo.
 
 ### 5.5 Accesso
 
-- Un solo account. Nome utente, password e codice a 6 cifre nella stessa pagina: un errore non dice quale dei tre è
-  sbagliato. TOTP standard (RFC 6238), funziona con le app comuni.
+- Un solo account. Prima nome utente e password, poi, solo se sono giusti, il codice a 6 cifre. Così è chiaro che cosa
+  correggere; in cambio, chi prova delle password sa quando ne trova una giusta. La sessione si apre solo con tutti e
+  tre, ricontrollati insieme. TOTP standard (RFC 6238), funziona con le app comuni. *(Cambiato il 31 dicembre 2026:
+  prima erano nella stessa pagina, con un solo errore per tutti e tre.)*
 - **Primo accesso:** se non c'è un account, il pannello scrive nei log un codice monouso, così chi trova la pagina per primo
   non può impossessarsi del pannello. La pagina chiede il codice, poi nome e password (almeno 12 caratteri), mostra il QR e
   attiva tutto solo dopo un codice corretto.

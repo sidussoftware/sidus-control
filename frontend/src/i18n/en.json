@@ -1,5 +1,6 @@
 {
   "layout": {
+    "language": "Language",
     "logOut": "Log out",
     "unavailable": "Panel unavailable",
     "reload": "Reload the page"
@@ -38,18 +39,19 @@
   "account": {
     "username": "Username",
     "password": "Password",
-    "code": "6-digit code"
+    "code": "6-digit code",
+    "wrongCode": "This code is not right. Wait for the next one and try again; if it still fails, check that your phone shows the right time.",
+    "continue": "Continue",
+    "back": "Back"
   },
   "login": {
     "title": "Log in",
-    "codeHint": "You find it in your authenticator app.",
+    "codeHint": "The password is right. Now the code: you find it in your authenticator app.",
     "submit": "Log in"
   },
   "setup": {
     "title": "First access",
     "step": "Step {{step}} of 3",
-    "continue": "Continue",
-    "back": "Back",
     "codeTitle": "Enter the setup code",
     "setupCode": "Setup code",
     "setupCodeHint": "It is in the panel's log, on the line that says “setup code”.",
@@ -61,7 +63,6 @@
     "qr": "QR code for the authenticator app",
     "secret": "Can't scan it? Type this key in the app:",
     "codeHint": "The one the app shows for Sidus Control.",
-    "wrongCode": "This code is not right. Wait for the next one and try again; if it still fails, check that your phone shows the right time.",
     "submit": "Create account"
   },
   "refresh": {
@@ -272,7 +273,7 @@
     "FORBIDDEN": "The panel refused the request. Reload the page and try again.",
     "NOT_FOUND": "Not found. It may have been removed in the meantime.",
     "INTERNAL_SERVER_ERROR": "The panel had a problem. Try again; if it happens again, look at its log.",
-    "INVALID_CREDENTIALS": "Wrong username, password or code. Each code works only once: if you have already used it, wait for the next one.",
+    "INVALID_CREDENTIALS": "Wrong username or password.",
     "TOO_MANY_ATTEMPTS_one": "Too many failed attempts. Try again in a minute.",
     "TOO_MANY_ATTEMPTS_other": "Too many failed attempts. Try again in {{count}} minutes.",
     "INVALID_SETUP_CODE": "This setup code is not right. Use the last one in the log: it changes each time the panel starts.",

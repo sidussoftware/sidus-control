@@ -31,6 +31,8 @@ class AuthController {
 
   record NewSecret(String secret, String otpauthUri) {}
 
+  record LoginStart(@NotNull String username, @NotNull @MaxBytes(72) String password) {}
+
   record Me(String username, String language) {}
 
   record LanguageChange(@NotNull @Pattern(regexp = "en|it") String language) {}
@@ -67,6 +69,13 @@ class AuthController {
       HttpServletResponse response) {
     accounts.setUp(body, request.getRemoteAddr());
     openSession(body.username(), request, response);
+  }
+
+  /** Only says whether to ask for the code: the session needs all three, in {@link #logIn}. */
+  @PostMapping("/login/start")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void startLogin(@Valid @RequestBody LoginStart body, HttpServletRequest request) {
+    accounts.checkPassword(body.username(), body.password(), request.getRemoteAddr());
   }
 
   @PostMapping("/login")

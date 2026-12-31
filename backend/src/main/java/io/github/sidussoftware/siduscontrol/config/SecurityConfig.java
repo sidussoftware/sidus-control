@@ -23,7 +23,8 @@ class SecurityConfig {
       HttpSecurity http, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors)
       throws Exception {
     return http.authorizeHttpRequests(auth ->
-            auth.requestMatchers("/actuator/health", "/api/v1/auth/login", "/api/v1/auth/setup/**")
+            auth.requestMatchers(
+                    "/actuator/health", "/api/v1/auth/login/**", "/api/v1/auth/setup/**")
                 .permitAll()
                 .requestMatchers("/api/**")
                 .authenticated()

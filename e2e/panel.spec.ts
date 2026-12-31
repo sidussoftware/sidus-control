@@ -120,6 +120,7 @@ test('from the first access to a server that stops answering', async ({ page, co
     await page.goto('/')
     await page.getByLabel('Username').fill(account.username)
     await page.getByLabel('Password', { exact: true }).fill(account.password)
+    await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByLabel('6-digit code').fill(await nextCode(secret))
     await page.getByRole('button', { name: 'Log in' }).click()
     await expect(page.getByRole('heading', { name: 'shop-server is not answering' })).toBeVisible()

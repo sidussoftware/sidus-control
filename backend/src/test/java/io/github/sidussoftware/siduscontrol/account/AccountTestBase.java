@@ -98,6 +98,13 @@ abstract class AccountTestBase extends IntegrationTest {
         .getCookie("SESSION");
   }
 
+  /** The first page of the login: username and password, without the code. */
+  ResultActions startLogin(String username, String password, String address) throws Exception {
+    var body = "{\"username\":\"%s\",\"password\":\"%s\"}";
+    return mvc.perform(
+        json(post("/api/v1/auth/login/start"), address, body.formatted(username, password)));
+  }
+
   ResultActions login(String username, String password, String code, String address)
       throws Exception {
     var body = "{\"username\":\"%s\",\"password\":\"%s\",\"code\":\"%s\"}";

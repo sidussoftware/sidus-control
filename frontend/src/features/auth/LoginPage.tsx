@@ -2,15 +2,16 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { api, ApiError, type FieldErrors } from '../../api/client'
+import { api, ApiError, fieldErrorsOf, type FieldErrors } from '../../api/client'
 import { Button } from '../../components/Button'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Field } from '../../components/Field'
-import { useFocusFirstError } from '../../components/focus'
+import { useFocusFirstError, useFocusOnChange } from '../../components/focus'
 import { usePageTitle } from '../../components/usePageTitle'
 import { readCode } from './readCode'
 import { useSetupStatus } from './useSetupStatus'
 
+/** Username and password first, then the code. They stay in memory only, until the login. */
 export function LoginPage() {
   const { t } = useTranslation()
   usePageTitle(t('login.title'))
@@ -18,28 +19,54 @@ export function LoginPage() {
   const [params] = useSearchParams()
   const setup = useSetupStatus()
   const [errors, setErrors] = useState<FieldErrors>({})
-  const form = useFocusFirstError(errors)
-  const logIn = useMutation({
-    mutationFn: (body: { username: string; password: string; code: string }) =>
-      api('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => navigate(internalPath(params.get('next')), { replace: true }),
-    onError: (error) => setErrors(error instanceof ApiError ? error.fieldErrors : {}),
+  const [step, setStep] = useState<1 | 2>(1)
+  const [login, setLogin] = useState({ username: '', password: '' })
+  const firstField = useFocusOnChange<HTMLInputElement>(step)
+  const form = useFocusFirstError(errors, step)
+  const start = useMutation({
+    mutationFn: (body: typeof login) =>
+      api('/auth/login/start', { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => setStep(2),
+    onError: (error) => setErrors(fieldErrorsOf(error)),
   })
+  const finish = useMutation({
+    mutationFn: (code: string) =>
+      api('/auth/login', { method: 'POST', body: JSON.stringify({ ...login, code }) }),
+    onSuccess: () => navigate(internalPath(params.get('next')), { replace: true }),
+    onError: (error) => {
+      // The first step has already found the username and the password right.
+      const wrongCode = error instanceof ApiError && error.code === 'INVALID_CREDENTIALS'
+      setErrors(wrongCode ? { code: 'account.wrongCode' } : fieldErrorsOf(error))
+    },
+  })
+  const call = step === 1 ? start : finish
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (logIn.isPending) return
+    if (call.isPending) return
+    call.reset()
     const typed = new FormData(event.currentTarget)
+    if (step === 2) {
+      const code = readCode(String(typed.get('code')))
+      setErrors(code ? {} : { code: 'errors.fields.code' })
+      if (code) finish.mutate(code)
+      return
+    }
     const username = String(typed.get('username')).trim()
     const password = String(typed.get('password'))
-    const code = readCode(String(typed.get('code')))
     const found: FieldErrors = {}
     if (!username) found.username = 'errors.fields.required'
     if (!password) found.password = 'errors.fields.required'
-    if (!code) found.code = 'errors.fields.code'
     setErrors(found)
-    logIn.reset()
-    if (username && password && code) logIn.mutate({ username, password, code })
+    if (!username || !password) return
+    setLogin({ username, password })
+    start.mutate({ username, password })
+  }
+
+  function goBack() {
+    finish.reset()
+    setErrors({})
+    setStep(1)
   }
 
   // Not isPending: that is true again when a failed call is repeated, and the form would go away.
@@ -49,32 +76,42 @@ export function LoginPage() {
     <div className="page page-login">
       <h1>{t('login.title')}</h1>
       <form ref={form} noValidate onSubmit={submit}>
-        <Field
-          name="username"
-          label={t('account.username')}
-          autoComplete="username"
-          error={errors.username}
-        />
-        <Field
-          name="password"
-          label={t('account.password')}
-          type="password"
-          autoComplete="current-password"
-          error={errors.password}
-        />
-        <Field
-          name="code"
-          label={t('account.code')}
-          hint={t('login.codeHint')}
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          error={errors.code}
-        />
-        {logIn.error && Object.keys(errors).length === 0 && <ErrorMessage error={logIn.error} />}
+        {step === 1 ? (
+          <>
+            <Field
+              ref={firstField}
+              name="username"
+              label={t('account.username')}
+              defaultValue={login.username}
+              autoComplete="username"
+              error={errors.username}
+            />
+            <Field
+              name="password"
+              label={t('account.password')}
+              type="password"
+              defaultValue={login.password}
+              autoComplete="current-password"
+              error={errors.password}
+            />
+          </>
+        ) : (
+          <Field
+            ref={firstField}
+            name="code"
+            label={t('account.code')}
+            hint={t('login.codeHint')}
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            error={errors.code}
+          />
+        )}
+        {call.error && Object.keys(errors).length === 0 && <ErrorMessage error={call.error} />}
         <div className="actions">
           <Button type="submit" primary>
-            {t('login.submit')}
+            {t(step === 1 ? 'account.continue' : 'login.submit')}
           </Button>
+          {step === 2 && <Button onClick={goBack}>{t('account.back')}</Button>}
         </div>
       </form>
     </div>

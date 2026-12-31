@@ -53,7 +53,7 @@ export function SetupPage() {
   function showFailure(error: Error) {
     if (!(error instanceof ApiError)) return
     if (error.code === 'INVALID_SETUP_CODE') showErrors({ setupCode: 'errors.INVALID_SETUP_CODE' })
-    else if (error.code === 'INVALID_CREDENTIALS') showErrors({ code: 'setup.wrongCode' })
+    else if (error.code === 'INVALID_CREDENTIALS') showErrors({ code: 'account.wrongCode' })
     else showErrors(error.fieldErrors)
   }
 
@@ -177,9 +177,11 @@ export function SetupPage() {
         )}
         <div className="actions">
           <Button type="submit" primary>
-            {t(step === 3 ? 'setup.submit' : 'setup.continue')}
+            {t(step === 3 ? 'setup.submit' : 'account.continue')}
           </Button>
-          {step > 1 && <Button onClick={() => goTo((step - 1) as Step)}>{t('setup.back')}</Button>}
+          {step > 1 && (
+            <Button onClick={() => goTo((step - 1) as Step)}>{t('account.back')}</Button>
+          )}
         </div>
       </form>
     </div>
